@@ -5,6 +5,7 @@ import {
   FileText, FolderSimple, ListBullets, Video, WarningCircle,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { MaterialStatus } from "@/features/materials/components/material-status";
 import type { AppRouter } from "@/server/trpc/routers/_app";
 import { LectureNotebook } from "./lecture-notebook";
@@ -38,15 +39,25 @@ export function LibrarySnapshot({ totalMaterials, recentMaterials }: Pick<Desk, 
 
   return (
     <section aria-label="Library at a glance">
-      <dl className="grid grid-cols-2 gap-2 sm:gap-3 @min-[45rem]/desk:grid-cols-4">
-        {totals.map(({ label, value, scope, icon: Icon }) => (
-          <div key={label} className="relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-surface px-3 py-3 sm:px-4">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface @min-[45rem]/desk:grid-cols-4">
+        {totals.map(({ label, value, scope, icon: Icon }, index) => (
+          <div
+            key={label}
+            className={cn(
+              "group relative flex min-w-0 flex-col gap-1.5 overflow-hidden p-3.5 sm:p-4.5",
+              index % 2 === 0 && "border-r border-border",
+              index >= 2 && "border-t border-border @min-[45rem]/desk:border-t-0",
+              index === 1 && "@min-[45rem]/desk:border-r @min-[45rem]/desk:border-border",
+            )}
+          >
+            <Icon
+              aria-hidden="true"
+              weight="fill"
+              className="pointer-events-none absolute -right-3 -bottom-4 size-20 rotate-12 text-muted-foreground/15 transition-transform duration-300 ease-out group-hover:rotate-0 sm:-right-4 sm:-bottom-5 sm:size-24 dark:text-muted-foreground/10 forced-colors:hidden"
+            />
             <dt className="relative text-xs font-medium leading-5 text-muted-foreground sm:text-sm">{label}</dt>
             <dd className="relative text-2xl font-medium leading-7 tracking-tight tabular-nums sm:text-[28px] sm:leading-8">{value.toLocaleString()}</dd>
             <dd className="relative text-xs leading-4 text-muted-foreground">{scope}</dd>
-            <span className="absolute inset-y-0 right-0 hidden w-[30%] max-w-20 place-items-center border-l border-border/70 bg-muted/60 text-primary @min-[26rem]/desk:grid @min-[45rem]/desk:hidden @min-[55rem]/desk:grid" aria-hidden="true">
-              <span className="grid size-8 place-items-center rounded-sm border border-border bg-surface sm:size-9"><Icon className="size-5" /></span>
-            </span>
           </div>
         ))}
       </dl>
