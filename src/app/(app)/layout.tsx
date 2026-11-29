@@ -13,8 +13,8 @@ export default function AppLayout({
       <React.Suspense fallback={<Skeleton className="hidden h-full w-56 shrink-0 rounded-none border-r border-border bg-background lg:block dark:bg-surface" />}>
         <Sidebar />
       </React.Suspense>
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none lg:overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:py-8 has-[>[data-dashboard]]:max-w-none">
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip outline-none lg:overflow-y-auto">
+        <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:py-8 has-[>[data-dashboard]]:max-w-none has-[>[data-library]]:max-w-none">
           {children}
         </div>
       </main>
