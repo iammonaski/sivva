@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "@phosphor-icons/react";
 import { trpc } from "@/lib/trpc/client";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SearchInput } from "@/components/shared/search-input";
@@ -97,8 +98,22 @@ export default function DashboardPage() {
         </section>
       ) : (
         <div role="status" aria-label="Fetching study desk" className="grid gap-4">
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 @min-[45rem]/desk:grid-cols-4">
-            {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-25 rounded-lg" />)}
+          <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface @min-[45rem]/desk:grid-cols-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div
+                key={index}
+                className={cn(
+                  "p-3.5 sm:p-4.5",
+                  index % 2 === 0 && "border-r border-border",
+                  index >= 2 && "border-t border-border @min-[45rem]/desk:border-t-0",
+                  index === 1 && "@min-[45rem]/desk:border-r @min-[45rem]/desk:border-border",
+                )}
+              >
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="mt-2 h-7 w-12" />
+                <Skeleton className="mt-2 h-3 w-24" />
+              </div>
+            ))}
           </div>
           <div className={splitColumns}><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
           <Skeleton className="h-40 rounded-xl" />
