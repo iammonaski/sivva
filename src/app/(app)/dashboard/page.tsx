@@ -79,7 +79,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="@container/desk grid gap-4 sm:gap-5">
+    <div data-dashboard className="@container/desk grid gap-4 sm:gap-5">
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-study-updates>{announcement}</div>
       <DashboardNavbar>
         <div className="flex min-w-0 flex-1 items-start gap-2 sm:flex-none" onKeyDown={(event) => { if (event.key === "Escape" && searching) clearSearch(); }}>

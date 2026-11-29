@@ -14,7 +14,7 @@ export default function AppLayout({
         <Sidebar />
       </React.Suspense>
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none lg:overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-10 lg:py-8">
+        <div className="mx-auto max-w-6xl px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-10 lg:py-8 has-[>[data-dashboard]]:max-w-none">
           {children}
         </div>
       </main>
