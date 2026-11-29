@@ -3,15 +3,28 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { DownloadSimple, Trash } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  BookOpen,
+  DotsThree,
+  DownloadSimple,
+  Trash,
+} from "@phosphor-icons/react";
 import { trpc } from "@/lib/trpc/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DocumentAnalysis } from "@/features/analysis/components/document-analysis";
 import { UploadDocument } from "./upload-document";
 import { studyTabSchema } from "../schemas/material";
 import { MaterialStatus } from "./material-status";
-import { Badge } from "@/components/ui/badge";
 
 export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const router = useRouter();
@@ -21,13 +34,21 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const params = useSearchParams();
   const tab = studyTabSchema.catch("overview").parse(params.get("tab"));
   const requestedTopic = params.get("topic");
-  const topicId = tab === "topics" && requestedTopic && requestedTopic.length <= 200 ? requestedTopic : null;
+  const topicId =
+    tab === "topics" && requestedTopic && requestedTopic.length <= 200
+      ? requestedTopic
+      : null;
   const lastRecorded = useRef<string | null>(null);
-  const [confirmedTopic, setConfirmedTopic] = useState<string | null | undefined>(undefined);
+  const [confirmedTopic, setConfirmedTopic] = useState<
+    string | null | undefined
+  >(undefined);
   const save = trpc.material.markOpened.useMutation({
     retry: 1,
     scope: { id: "record-study-position" },
-    onSuccess: (stored) => { setConfirmedTopic(stored.topicId); void utils.dashboard.getStats.invalidate(); },
+    onSuccess: (stored) => {
+      setConfirmedTopic(stored.topicId);
+      void utils.dashboard.getStats.invalidate();
+    },
   });
   const { mutate: markOpened } = save;
   const status = trpc.material.getStatus.useQuery(
@@ -45,7 +66,8 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const [enteredReady, setEnteredReady] = useState<boolean | null>(null);
   const initialStatus = material.data?.status;
   useEffect(() => {
-    if (enteredReady === null && initialStatus) setEnteredReady(initialStatus === "ready");
+    if (enteredReady === null && initialStatus)
+      setEnteredReady(initialStatus === "ready");
   }, [enteredReady, initialStatus]);
   const openedId = currentStatus === "ready" ? material.data?.id : undefined;
   useEffect(() => {
@@ -55,6 +77,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
     lastRecorded.current = position;
     markOpened({ id: openedId, tab, topicId });
   }, [openedId, markOpened, tab, topicId, enteredReady, startedAfterProcessing]);
+
   const deletion = trpc.material.delete.useMutation({
     onSuccess: () => {
       void utils.material.list.invalidate();
@@ -62,6 +85,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
       router.push("/library");
     },
   });
+
   if (material.isLoading)
     return (
       <div className="space-y-4">
@@ -80,62 +104,140 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
         </Link>
       </div>
     );
+
   const processing = ["pending", "processing", "extracted", "analyzing"].includes(
     currentStatus ?? "",
   );
   const error = status.data?.errorMessage ?? material.data.errorMessage;
-
-  const currentSave = save.variables?.id === materialId && save.variables.tab === tab && save.variables.topicId === topicId;
+  const currentSave =
+    save.variables?.id === materialId &&
+    save.variables.tab === tab &&
+    save.variables.topicId === topicId;
   const retryPosition = () => markOpened({ id: materialId, tab, topicId });
-  const isHandoff = enteredReady === false && currentStatus === "ready" && !startedAfterProcessing;
+  const isHandoff =
+    enteredReady === false && currentStatus === "ready" && !startedAfterProcessing;
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <span className="sr-only" role="status" aria-atomic="true">{isHandoff ? "Your lecture is ready to study." : ""}</span>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="break-words text-2xl font-medium text-foreground sm:text-3xl">
+    <div className="space-y-4 sm:space-y-5">
+      <span className="sr-only" role="status" aria-atomic="true">
+        {isHandoff ? "Your lecture is ready to study." : ""}
+      </span>
+
+      {/* ── Compact workspace header ── */}
+      <div className="flex min-w-0 items-start gap-3 sm:items-center">
+        {/* Back link */}
+        <Link
+          href="/library"
+          className="inline-flex min-h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md text-sm text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Back to Library"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Library</span>
+        </Link>
+
+        {/* Title block */}
+        <div className="min-w-0 flex-1">
+          <h1
+            className="truncate text-lg font-semibold leading-6 text-foreground sm:text-xl"
+            title={material.data.title}
+          >
             {material.data.title}
           </h1>
-          <p className="mt-1 line-clamp-2 break-all text-sm text-muted-foreground" title={material.data.fileName}>{material.data.fileName}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Badge>{material.data.fileType.toUpperCase()}</Badge>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <Badge className="shrink-0">
+              {material.data.fileType.toUpperCase()}
+            </Badge>
             <MaterialStatus status={currentStatus ?? material.data.status} />
-            <span className="text-xs text-muted-foreground">{(material.data.fileSize / 1024 / 1024).toFixed(2)} MB · Uploaded {new Date(material.data.createdAt).toLocaleDateString()}</span>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        {/* Action area: download + overflow */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Download original */}
           <a
             href={`/api/materials/${encodeURIComponent(materialId)}/file`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border sm:min-h-9 border-border px-3 py-2 text-sm text-primary"
+            download
+            aria-label="Download original file"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-primary outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <DownloadSimple size={16} />
-            Original
+            <DownloadSimple size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">Download</span>
           </a>
-          <Button
-            variant="outline"
-            disabled={deletion.isPending}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Delete this document and all of its study data? This cannot be undone.",
-                )
-              )
-                deletion.mutate({ id: materialId });
-            }}
-          >
-            <Trash size={16} />
-            <span className="ml-2">Delete</span>
-          </Button>
+
+          {/* Overflow: metadata + delete */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="More options"
+                className="size-9"
+              >
+                <DotsThree size={18} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
+              {/* Metadata */}
+              <div className="px-3 py-2.5">
+                <p
+                  className="max-w-48 break-all text-xs font-medium text-foreground"
+                  title={material.data.fileName}
+                >
+                  {material.data.fileName}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {(material.data.fileSize / 1024 / 1024).toFixed(2)} MB
+                  &middot;{" "}
+                  {new Date(material.data.createdAt).toLocaleDateString(
+                    undefined,
+                    { month: "short", day: "numeric", year: "numeric" },
+                  )}
+                </p>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={deletion.isPending}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  if (
+                    window.confirm(
+                      "Delete this document and all of its study data? This cannot be undone.",
+                    )
+                  ) {
+                    deletion.mutate({ id: materialId });
+                  }
+                }}
+              >
+                <Trash size={15} aria-hidden="true" />
+                Delete document
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
-      {currentSave && save.isError && (!topicId || tab !== "topics") && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-3 text-sm">
-        Your study position couldn’t be saved.<Button size="sm" variant="outline" onClick={retryPosition}>Retry save</Button>
-      </div>}
+
+      {/* ── Status alerts ── */}
+      {currentSave &&
+        save.isError &&
+        (!topicId || tab !== "topics") && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-3 text-sm"
+          >
+            Your study position couldn&apos;t be saved.
+            <Button size="sm" variant="outline" onClick={retryPosition}>
+              Retry save
+            </Button>
+          </div>
+        )}
       {(deletion.error || status.error) && (
         <p role="alert" className="text-sm text-destructive">
           {deletion.error?.message ?? status.error?.message}
         </p>
       )}
+
+      {/* ── Main content area ── */}
       {processing ? (
         <section
           className="space-y-4 rounded-xl border border-border bg-surface p-6"
@@ -159,18 +261,52 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
           <h2 className="font-semibold text-destructive">
             Document processing failed
           </h2>
-          <p className="mt-2 text-sm">
-            {error ?? "Try another copy of the lecture notes."}
+          <p className="mt-2 text-sm">{error ?? "Try another copy of the lecture notes."}</p>
+          <UploadDocument
+            className="mt-4"
+            label="Upload a replacement"
+            variant="outline"
+          />
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
+            The new copy opens in its own workspace. This document stays in your
+            library.
           </p>
-          <UploadDocument className="mt-4" label="Upload a replacement" variant="outline" />
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">The new copy opens in its own workspace. This document stays in your library.</p>
         </section>
       ) : currentStatus === "ready" ? (
-        isHandoff ? <section className="space-y-3 rounded-xl border border-primary/20 bg-accent/60 p-6">
-          <h2 className="text-xl font-medium">Your lecture is ready</h2>
-          <p className="text-sm text-foreground/80">Open the overview, explore topics, or ask a question about your notes.</p>
-          <Button onClick={() => setStartedAfterProcessing(true)}>Start studying</Button>
-        </section> : <DocumentAnalysis key={materialId} materialId={materialId} savedTopic={confirmedTopic === undefined ? material.data.lastTopicId : confirmedTopic} savingTopic={currentSave && save.isPending ? topicId : null} failedTopic={currentSave && save.isError ? topicId : null} onRetryPosition={retryPosition} />
+        isHandoff ? (
+          <section className="space-y-4 rounded-xl border border-primary/20 bg-accent/60 p-6">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-lg bg-primary/10">
+                <BookOpen
+                  className="size-5 text-primary"
+                  aria-hidden="true"
+                />
+              </span>
+              <div>
+                <h2 className="text-lg font-semibold">Your lecture is ready</h2>
+                <p className="text-sm text-foreground/70">
+                  Open the overview, explore topics, or ask a question.
+                </p>
+              </div>
+            </div>
+            <Button onClick={() => setStartedAfterProcessing(true)}>
+              Start studying
+            </Button>
+          </section>
+        ) : (
+          <DocumentAnalysis
+            key={materialId}
+            materialId={materialId}
+            savedTopic={
+              confirmedTopic === undefined
+                ? material.data.lastTopicId
+                : confirmedTopic
+            }
+            savingTopic={currentSave && save.isPending ? topicId : null}
+            failedTopic={currentSave && save.isError ? topicId : null}
+            onRetryPosition={retryPosition}
+          />
+        )
       ) : null}
     </div>
   );
