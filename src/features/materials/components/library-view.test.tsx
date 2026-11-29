@@ -79,8 +79,6 @@ describe("library components", () => {
         onSortChange={() => {}}
         view="grid"
         onViewChange={() => {}}
-        totalCount={10}
-        filteredCount={3}
         statusCounts={{
           all: 10,
           ready: 7,
@@ -94,7 +92,6 @@ describe("library components", () => {
     expect(html).toContain("Ready");
     expect(html).toContain("In progress");
     expect(html).toContain("Needs attention");
-    expect(html).toContain("Showing 3 of 10 notes");
     expect(html).toContain("Sort:");
   });
 

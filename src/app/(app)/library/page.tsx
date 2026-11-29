@@ -162,8 +162,6 @@ function LibraryContent() {
           onSortChange={setSort}
           view={view}
           onViewChange={setView}
-          totalCount={allMaterials.length}
-          filteredCount={filteredMaterials.length}
           statusCounts={statusCounts}
         />
       )}

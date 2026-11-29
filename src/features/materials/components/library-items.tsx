@@ -75,8 +75,6 @@ interface LibraryToolbarProps {
   onSortChange: (sort: SortOption) => void;
   view: "grid" | "list";
   onViewChange: (view: "grid" | "list") => void;
-  totalCount: number;
-  filteredCount: number;
   statusCounts: {
     all: number;
     ready: number;
@@ -95,8 +93,6 @@ export function LibraryToolbar({
   onSortChange,
   view,
   onViewChange,
-  totalCount,
-  filteredCount,
   statusCounts,
   uploadSlot,
 }: LibraryToolbarProps) {
@@ -119,7 +115,7 @@ export function LibraryToolbar({
   );
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-3 sm:space-y-4">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {/* On mobile: Search and Upload on the same line */}
         <div className="flex items-center gap-2 min-w-0 flex-1 sm:max-w-md">
@@ -136,8 +132,14 @@ export function LibraryToolbar({
           </div>
         </div>
 
-        {/* Sort, View Toggle, and on desktop Upload notes */}
-        <div className="flex min-w-0 items-center justify-end gap-2">
+        <div className="hidden sm:block shrink-0">
+          {uploadSlot ?? <UploadDocument label="Upload notes" />}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+        {/* Sort and view toggle: above the tabs on mobile, right of them on desktop */}
+        <div className="flex min-w-0 items-center justify-end gap-2 sm:order-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -195,15 +197,9 @@ export function LibraryToolbar({
               <ListBullets className="size-3.5 md:size-4" aria-hidden="true" />
             </button>
           </div>
-
-          <div className="hidden sm:block shrink-0">
-            {uploadSlot ?? <UploadDocument label="Upload notes" />}
-          </div>
         </div>
-      </div>
 
-      <div className="flex min-w-0 flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto">
+        <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1 sm:w-auto">
           {filterTabs.map((tab) => {
             const active = statusFilter === tab.id;
             return (
@@ -232,12 +228,6 @@ export function LibraryToolbar({
             );
           })}
         </div>
-
-        <p role="status" className="text-xs text-muted-foreground shrink-0">
-          {search || statusFilter !== "all"
-            ? `Showing ${filteredCount} of ${totalCount} ${totalCount === 1 ? "note" : "notes"}`
-            : `${totalCount} ${totalCount === 1 ? "note" : "notes"} in library`}
-        </p>
       </div>
     </div>
   );
@@ -586,7 +576,7 @@ export function LibraryNoMatches({
 export function LibrarySkeleton({ view = "grid" }: { view?: "grid" | "list" }) {
   return (
     <div className="min-w-0 space-y-4" role="status" aria-label="Loading library notes">
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3 sm:space-y-4">
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 min-w-0 flex-1 sm:max-w-md">
             <Skeleton className="h-11 md:h-9 w-full rounded-md" />
