@@ -110,6 +110,37 @@ body {
   font-family: var(--font-sans);
 }
 
+@media (width < 64rem) {
+  html:has(.workspace-header) {
+    --workspace-header-height: calc(4.25rem + 1px);
+    scroll-padding-top: calc(var(--workspace-header-height) + 1.5rem);
+  }
+
+  #main-content:has(.workspace-header) {
+    padding-top: calc(var(--workspace-header-height) + 1.5rem);
+  }
+
+  .workspace-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
+    height: var(--workspace-header-height);
+    padding: 1rem 1rem 0.5rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    background-color: var(--surface);
+  }
+
+  .dark .workspace-header {
+    background-color: var(--background);
+  }
+
+  @media (width >= 40rem) {
+    .workspace-header {
+      padding-inline: 1.5rem;
+    }
+  }
+}
+
 @keyframes fade-rise {
   from {
     opacity: 0;

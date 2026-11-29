@@ -79,61 +79,63 @@ export default function DashboardPage() {
   );
 
   return (
-    <div data-dashboard className="@container/desk grid gap-4 sm:gap-5">
+    <div data-dashboard className="grid gap-4 sm:gap-5">
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-study-updates>{announcement}</div>
       <DashboardNavbar>
-        <div className="flex min-w-0 flex-1 items-start gap-2 sm:flex-none" onKeyDown={(event) => { if (event.key === "Escape" && searching) clearSearch(); }}>
-          <SearchInput id="desk-search" label="Search all lecture notes" placeholder="Search notes…" value={search} maxLength={255} onValueChange={setSearch} className="min-w-0 flex-1 sm:w-48" />
-          {!!featured && <UploadDocument className="min-w-0" label="Add notes" />}
+        <div className={cn("grid min-w-0 items-start gap-x-2 max-md:basis-full md:flex", featured && "grid-cols-[minmax(0,1fr)_auto]")} onKeyDown={(event) => { if (event.key === "Escape" && searching) clearSearch(); }}>
+          <SearchInput id="desk-search" label="Search all lecture notes" placeholder="Search notes…" value={search} maxLength={255} onValueChange={setSearch} className="min-w-0 md:w-48 md:flex-1" />
+          {!!featured && <UploadDocument className="min-w-0" label="Add notes" compactOnMobile />}
         </div>
       </DashboardNavbar>
-      {searching ? libraryPanel : !data ? desk.isError ? (
-        <section role="alert" className="space-y-3 rounded-xl border border-border bg-surface p-5">
-          <h2 className="text-lg font-medium">Your dashboard couldn’t load</h2>
-          <p className="text-sm text-muted-foreground">Try again or open your library to find your notes.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void desk.refetch()}>Try again</Button>
-            <Button variant="outline" asChild><Link href="/library">Open library</Link></Button>
+      <div className="@container/desk grid gap-4 sm:gap-5">
+        {searching ? libraryPanel : !data ? desk.isError ? (
+          <section role="alert" className="space-y-3 rounded-xl border border-border bg-surface p-5">
+            <h2 className="text-lg font-medium">Your dashboard couldn’t load</h2>
+            <p className="text-sm text-muted-foreground">Try again or open your library to find your notes.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void desk.refetch()}>Try again</Button>
+              <Button variant="outline" asChild><Link href="/library">Open library</Link></Button>
+            </div>
+          </section>
+        ) : (
+          <div role="status" aria-label="Fetching study desk" className="grid gap-4">
+            <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface @min-[45rem]/desk:grid-cols-4">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div
+                  key={index}
+                  className={cn(
+                    "p-3.5 sm:p-4.5",
+                    index % 2 === 0 && "border-r border-border",
+                    index >= 2 && "border-t border-border @min-[45rem]/desk:border-t-0",
+                    index === 1 && "@min-[45rem]/desk:border-r @min-[45rem]/desk:border-border",
+                  )}
+                >
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="mt-2 h-7 w-12" />
+                  <Skeleton className="mt-2 h-3 w-24" />
+                </div>
+              ))}
+            </div>
+            <div className={splitColumns}><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
+            <Skeleton className="h-40 rounded-xl" />
           </div>
-        </section>
-      ) : (
-        <div role="status" aria-label="Fetching study desk" className="grid gap-4">
-          <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface @min-[45rem]/desk:grid-cols-4">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div
-                key={index}
-                className={cn(
-                  "p-3.5 sm:p-4.5",
-                  index % 2 === 0 && "border-r border-border",
-                  index >= 2 && "border-t border-border @min-[45rem]/desk:border-t-0",
-                  index === 1 && "@min-[45rem]/desk:border-r @min-[45rem]/desk:border-border",
-                )}
-              >
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="mt-2 h-7 w-12" />
-                <Skeleton className="mt-2 h-3 w-24" />
-              </div>
-            ))}
-          </div>
-          <div className={splitColumns}><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
-          <Skeleton className="h-40 rounded-xl" />
-        </div>
-      ) : (
-        <>
-          <LibrarySnapshot totalMaterials={data.totalMaterials} recentMaterials={data.recentMaterials} />
-          <div className={splitColumns}>
-            {featured ? (
-              <><FeaturedLecture lecture={featured} />{libraryPanel}</>
-            ) : (
-              <>
-                <UploadDocument label="Upload lecture notes" illustration={<LectureNotebook />} />
-                <FirstLectureGuide />
-              </>
-            )}
-          </div>
-          {featured?.status === "ready" && <LectureTools lecture={featured} />}
-        </>
-      )}
+        ) : (
+          <>
+            <LibrarySnapshot totalMaterials={data.totalMaterials} recentMaterials={data.recentMaterials} />
+            <div className={splitColumns}>
+              {featured ? (
+                <><FeaturedLecture lecture={featured} />{libraryPanel}</>
+              ) : (
+                <>
+                  <UploadDocument label="Upload lecture notes" illustration={<LectureNotebook />} />
+                  <FirstLectureGuide />
+                </>
+              )}
+            </div>
+            {featured?.status === "ready" && <LectureTools lecture={featured} />}
+          </>
+        )}
+      </div>
     </div>
   );
 }

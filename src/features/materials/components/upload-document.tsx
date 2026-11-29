@@ -9,8 +9,8 @@ import { trpc } from "@/lib/trpc/client";
 import { cn } from "@/lib/utils";
 import { MAX_FILE_BYTES, uploadErrorSchema, uploadResponseSchema } from "../schemas/material";
 
-export function UploadDocument({ className, label = "Upload document", variant = "default", toolbar = false, illustration }: {
-  className?: string; label?: string; variant?: "default" | "outline"; toolbar?: boolean; illustration?: ReactNode;
+export function UploadDocument({ className, label = "Upload document", variant = "default", toolbar = false, compactOnMobile = false, illustration }: {
+  className?: string; label?: string; variant?: "default" | "outline"; toolbar?: boolean; compactOnMobile?: boolean; illustration?: ReactNode;
 }) {
   const hint = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -57,10 +57,10 @@ export function UploadDocument({ className, label = "Upload document", variant =
   const actionText = uploading ? "Uploading notes…" : label;
   const feedback = <>
     <span role="status" className="sr-only">{uploading ? "Uploading your lecture notes." : ""}</span>
-    {uploading && <Skeleton className="mt-3 h-1.5 w-32 bg-primary/20" />}
-    {error && <p role="alert" className="mt-2 max-w-sm break-words text-sm font-medium text-foreground">{error}</p>}
+    {uploading && <Skeleton className={cn("mt-3 h-1.5 w-32 bg-primary/20", compactOnMobile && "max-md:col-span-full")} />}
+    {error && <p role="alert" className={cn("mt-2 max-w-sm break-words text-sm font-medium text-foreground", compactOnMobile && "max-md:col-span-full")}>{error}</p>}
   </>;
-  return <div className={cn(toolbar && "text-right", className)}>
+  return <div className={cn(toolbar && "text-right", compactOnMobile && "max-md:contents", className)}>
     <input ref={input} type="file" className="hidden" aria-label="Choose a document"
       accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
@@ -87,8 +87,10 @@ export function UploadDocument({ className, label = "Upload document", variant =
       {toolbar ? <Button type="button" variant="ghost" size="sm" disabled={uploading} aria-describedby={hint} onClick={chooseFile}
         className="group min-h-11 px-1 hover:bg-transparent">
         <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md bg-accent px-2.5 text-accent-foreground group-hover:bg-primary/15 group-active:bg-primary/20"><UploadSimple aria-hidden="true" />{actionText}</span>
-      </Button> : <Button type="button" variant={variant} disabled={uploading} aria-describedby={hint} onClick={chooseFile}>
-        <UploadSimple aria-hidden="true" />{actionText}
+      </Button> : <Button type="button" variant={variant} disabled={uploading} aria-describedby={hint} onClick={chooseFile}
+        className={compactOnMobile ? "max-md:w-11 max-md:px-0" : undefined}>
+        <UploadSimple aria-hidden="true" />
+        {compactOnMobile ? <span className="max-md:sr-only">{actionText}</span> : actionText}
       </Button>}
       <span id={hint} className={toolbar ? "block text-xs leading-4 text-muted-foreground" : "sr-only"}>PDF / DOCX · 4 MB max</span>
     </>}

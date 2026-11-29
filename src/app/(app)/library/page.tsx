@@ -10,11 +10,24 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/shared/search-input";
+import { MobileWorkspaceMenu } from "@/components/layout/workspace-menu";
 import { UploadDocument } from "@/features/materials/components/upload-document";
 import { MaterialStatus } from "@/features/materials/components/material-status";
 
 export default function LibraryPage() {
-  return <Suspense fallback={<Skeleton className="h-48 w-full" />}><LibraryContent /></Suspense>;
+  return (
+    <div className="grid gap-y-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-4">
+      <header className="workspace-header flex min-w-0 items-center justify-between gap-3">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight max-lg:truncate sm:text-3xl">Course library</h1>
+        <MobileWorkspaceMenu />
+      </header>
+      <p className="text-sm text-muted-foreground lg:-mt-4">Your notes, documents, and study workspaces.</p>
+      <UploadDocument className="max-lg:-mt-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" />
+      <div className="min-w-0 lg:col-span-2">
+        <Suspense fallback={<Skeleton className="h-48 w-full" />}><LibraryContent /></Suspense>
+      </div>
+    </div>
+  );
 }
 
 function LibraryContent() {
@@ -32,7 +45,6 @@ function LibraryContent() {
   const materials = query.data?.filter((material) => `${material.title} ${material.fileName}`.toLowerCase().includes(search.toLowerCase()));
 
   return <div className="space-y-6">
-    <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Course library</h1><p className="mt-2 text-sm text-muted-foreground">Your notes, documents, and study workspaces.</p></div><UploadDocument /></header>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <SearchInput
         id="library-search"

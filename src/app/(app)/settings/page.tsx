@@ -6,6 +6,7 @@ import { useSession, signOut } from "@/lib/auth/auth-client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { MobileWorkspaceMenu } from "@/components/layout/workspace-menu";
 import { User, SignOut } from "@phosphor-icons/react";
 
 export default function SettingsPage() {
@@ -19,15 +20,16 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+    <div className="grid gap-8">
+      <header className="workspace-header flex items-center justify-between gap-3">
+        <h1 className="min-w-0 text-2xl font-medium tracking-tight text-foreground max-lg:truncate sm:text-3xl">
           Account Settings
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your personal profile and account credentials.
-        </p>
-      </div>
+        <MobileWorkspaceMenu />
+      </header>
+      <p className="text-sm text-muted-foreground lg:-mt-7">
+        Manage your personal profile and account credentials.
+      </p>
 
       <Card className="block p-6">
         <h2 className="text-base font-medium text-foreground">
