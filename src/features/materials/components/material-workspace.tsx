@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, DownloadSimple, Trash } from "@phosphor-icons/react";
+import { DownloadSimple, Trash } from "@phosphor-icons/react";
 import { trpc } from "@/lib/trpc/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,13 +91,6 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <span className="sr-only" role="status" aria-atomic="true">{isHandoff ? "Your lecture is ready to study." : ""}</span>
-      <Link
-        href="/library"
-        className="inline-flex items-center gap-2 text-sm text-primary"
-      >
-        <ArrowLeft size={16} />
-        Library
-      </Link>
       <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-4">
         <div className="min-w-0">
           <h1 className="break-words text-2xl font-medium text-foreground sm:text-3xl">

@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowUpRight } from "@phosphor-icons/react";
 import { trpc } from "@/lib/trpc/client";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SearchInput } from "@/components/shared/search-input";
 import { UploadDocument } from "@/features/materials/components/upload-document";
 import { DashboardNavbar } from "@/features/dashboard/components/dashboard-navbar";
 import { LectureNotebook } from "@/features/dashboard/components/lecture-notebook";
-import { FeaturedLecture, FirstLectureGuide, LectureList } from "@/features/dashboard/components/study-desk";
+import { FeaturedLecture, FirstLectureGuide, LectureList, LectureTools, LibrarySnapshot } from "@/features/dashboard/components/study-desk";
 
 function isPreparing(item: { status: string } | null) {
   return !!item && ["pending", "processing", "extracted", "analyzing"].includes(item.status);
@@ -55,31 +56,86 @@ export default function DashboardPage() {
   const items = searching ? results.data?.items ?? [] : data?.recentMaterials ?? [];
   function clearSearch() { setSearch(""); document.getElementById("desk-search")?.focus(); }
 
-  return <div className="relative mx-auto max-w-5xl space-y-3 sm:space-y-8 [&>[data-study-updates]]:m-0">
-    <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-study-updates>{announcement}</div>
-    <DashboardNavbar hasLectures={!!data?.featured} />
-    {!data ? desk.isError ? <section role="alert" className="space-y-3 rounded-xl border border-border p-5">
-      <h2 className="text-lg font-medium">Your study desk couldn’t load</h2><p className="text-sm text-muted-foreground">Try again or open your library to find your notes.</p>
-      <div className="flex flex-wrap gap-2"><Button onClick={() => void desk.refetch()}>Try again</Button><Button variant="outline" asChild><Link href="/library">Open library</Link></Button></div>
-    </section> : <div role="status" aria-label="Fetching study desk" className="space-y-6"><Skeleton className="h-56 rounded-xl" /><ListSkeleton /></div>
-    : !data.featured ? <><UploadDocument label="Upload lecture notes" illustration={<LectureNotebook />} /><FirstLectureGuide /></>
-    : <>
-      <FeaturedLecture lecture={data.featured} />
-      <section aria-labelledby="desk-library" className="space-y-2 sm:space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="desk-library" className="text-xl font-medium">{searching ? "Search results" : <><span className="sm:hidden">Recent notes</span><span className="hidden sm:inline">Lecture library</span></>}</h2>
-          <Button asChild variant="ghost" size="sm"><Link href="/library" aria-label={`View all ${data.totalMaterials} lectures in your library`}>View all {data.totalMaterials} <ArrowRight aria-hidden="true" /></Link></Button>
+  const featured = data?.featured;
+  const splitColumns = "grid gap-3 sm:gap-4 @min-[48rem]/desk:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]";
+  const libraryPanel = (
+    <section aria-labelledby="desk-library" className="@container/notes min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-4">
+      <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-2 px-1">
+        <h2 id="desk-library" className="text-base font-medium">{searching ? "Search results" : "Recent notes"}</h2>
+        <Button asChild variant="ghost" size="sm" className="-mr-2 text-primary">
+          <Link href="/library">View library <ArrowUpRight aria-hidden="true" /></Link>
+        </Button>
+      </div>
+      {searching && (
+        <p role="status" className="mb-2 px-1 text-xs leading-5 text-muted-foreground empty:sr-only">
+          {waiting || results.isError ? "" : `${items.length}${results.data?.hasMore ? "+" : ""} ${items.length === 1 ? "match" : "matches"}`}
+        </p>
+      )}
+      {waiting ? <ListSkeleton />
+        : searching && results.isError ? <div role="alert" className="space-y-2 p-2"><p>Search couldn’t load.</p><Button variant="outline" onClick={() => void results.refetch()}>Retry search</Button></div>
+        : !items.length ? <div className="rounded-lg bg-muted/55 p-4"><h3 className="font-medium">No matching lectures</h3><p className="mt-1 text-sm text-muted-foreground">Try another title or filename.</p><Button variant="outline" className="mt-4" onClick={clearSearch}>Clear search</Button></div>
+        : <><LectureList items={items} />{searching && results.data?.hasMore && <Button asChild variant="outline" className="mt-3"><Link href={`/library?q=${encodeURIComponent(term)}`}>View all matches</Link></Button>}</>}
+    </section>
+  );
+
+  return (
+    <div data-dashboard className="grid gap-4 sm:gap-5">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-study-updates>{announcement}</div>
+      <DashboardNavbar>
+        <div className={cn("grid min-w-0 items-start gap-x-2 max-md:basis-full md:flex", featured && "grid-cols-[minmax(0,1fr)_auto]")} onKeyDown={(event) => { if (event.key === "Escape" && searching) clearSearch(); }}>
+          <SearchInput id="desk-search" label="Search all lecture notes" placeholder="Search notes…" value={search} maxLength={255} onValueChange={setSearch} className="min-w-0 md:w-48 md:flex-1" />
+          {!!featured && <UploadDocument className="min-w-0" label="Add notes" compactOnMobile />}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" onKeyDown={(e) => { if (e.key === "Escape" && searching) clearSearch(); }}>
-          <SearchInput id="desk-search" label="Search all lecture notes" placeholder="Search all lecture notes" value={search} maxLength={255} onValueChange={setSearch} className="w-full sm:max-w-xs" />
-          <div role="status" aria-live="polite" aria-atomic="true" className={`${searching ? "" : "max-[399px]:sr-only"} text-xs leading-5 text-muted-foreground`}>
-            {searching ? waiting || results.isError ? "" : `${items.length}${results.data?.hasMore ? "+" : ""} ${items.length === 1 ? "match" : "matches"}` : `Latest uploads · ${data.totalMaterials} ${data.totalMaterials === 1 ? "lecture" : "lectures"} in library`}
+      </DashboardNavbar>
+      <div className="@container/desk grid gap-4 sm:gap-5">
+        {searching ? libraryPanel : !data ? desk.isError ? (
+          <section role="alert" className="space-y-3 rounded-xl border border-border bg-surface p-5">
+            <h2 className="text-lg font-medium">Your dashboard couldn’t load</h2>
+            <p className="text-sm text-muted-foreground">Try again or open your library to find your notes.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void desk.refetch()}>Try again</Button>
+              <Button variant="outline" asChild><Link href="/library">Open library</Link></Button>
+            </div>
+          </section>
+        ) : (
+          <div role="status" aria-label="Fetching study desk" className="grid gap-4">
+            <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface @min-[45rem]/desk:grid-cols-4">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div
+                  key={index}
+                  className={cn(
+                    "p-3.5 sm:p-4.5",
+                    index % 2 === 0 && "border-r border-border",
+                    index >= 2 && "border-t border-border @min-[45rem]/desk:border-t-0",
+                    index === 1 && "@min-[45rem]/desk:border-r @min-[45rem]/desk:border-border",
+                  )}
+                >
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="mt-2 h-7 w-12" />
+                  <Skeleton className="mt-2 h-3 w-24" />
+                </div>
+              ))}
+            </div>
+            <div className={splitColumns}><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
+            <Skeleton className="h-40 rounded-xl" />
           </div>
-        </div>
-        {waiting ? <ListSkeleton /> : searching && results.isError ? <div role="alert" className="space-y-2 py-4"><p>Search couldn’t load.</p><Button variant="outline" onClick={() => void results.refetch()}>Retry search</Button></div>
-        : !items.length ? <div className="border-t border-border py-6"><h3 className="font-medium">No matching lectures</h3><p className="mt-1 text-sm text-muted-foreground">Try another title or filename.</p><Button variant="outline" className="mt-4" onClick={clearSearch}>Clear search</Button></div>
-        : <><LectureList items={items} />{searching && results.data?.hasMore && <Button asChild variant="outline"><Link href={`/library?q=${encodeURIComponent(term)}`}>View all matches</Link></Button>}</>}
-      </section>
-    </>}
-  </div>;
+        ) : (
+          <>
+            <LibrarySnapshot totalMaterials={data.totalMaterials} recentMaterials={data.recentMaterials} />
+            <div className={splitColumns}>
+              {featured ? (
+                <><FeaturedLecture lecture={featured} />{libraryPanel}</>
+              ) : (
+                <>
+                  <UploadDocument label="Upload lecture notes" illustration={<LectureNotebook />} />
+                  <FirstLectureGuide />
+                </>
+              )}
+            </div>
+            {featured?.status === "ready" && <LectureTools lecture={featured} />}
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

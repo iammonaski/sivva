@@ -39,7 +39,7 @@ export function SearchInput({
         onChange={(event) => onValueChange(event.target.value)}
         placeholder={placeholder}
         enterKeyHint="search"
-        className="border-transparent bg-muted/60 pl-9 text-base focus-visible:border-primary/60 focus-visible:ring-0 md:text-[13px] [@media(pointer:coarse)]:text-base"
+        className="border-transparent bg-muted/60 pl-9 text-base focus-visible:border-primary/60 focus-visible:ring-0 md:text-[13px] dark:border-border dark:bg-muted dark:focus-visible:border-ring [@media(pointer:coarse)]:text-base"
       />
     </div>
   );
