@@ -8,16 +8,14 @@ export default function AppLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col gap-2 bg-background p-2 lg:h-dvh lg:flex-row lg:gap-0 lg:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-surface lg:h-dvh lg:flex-row lg:overflow-hidden dark:bg-background">
       <a href="#main-content" className="sr-only z-50 rounded-md bg-primary p-3 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
-      <React.Suspense fallback={<Skeleton className="h-[58px] w-full shrink-0 rounded-xl lg:h-full lg:w-56" />}>
+      <React.Suspense fallback={<Skeleton className="h-[57px] w-full shrink-0 rounded-none border-b border-border bg-background lg:h-full lg:w-56 lg:border-r lg:border-b-0 dark:bg-surface" />}>
         <Sidebar />
       </React.Suspense>
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none lg:overflow-y-auto">
-        <div className="mx-auto max-w-6xl pb-4 lg:px-12 lg:py-8">
-          <div className="rounded-xl border border-border bg-surface p-4 sm:p-6 lg:-my-8 lg:min-h-[calc(100dvh-1rem)] lg:-mx-10 lg:p-8">
-            {children}
-          </div>
+        <div className="mx-auto max-w-6xl px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-10 lg:py-8">
+          {children}
         </div>
       </main>
     </div>

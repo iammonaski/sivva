@@ -1,83 +1,199 @@
 import Link from "next/link";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowRight, BookBookmark, BookOpen, BookmarkSimple, CaretRight, ChatCircleText, FileText, ListBullets } from "@phosphor-icons/react";
-import type { AppRouter } from "@/server/trpc/routers/_app";
+import {
+  ArrowRight, BookOpen, BookmarkSimple, ChatCircleText, CheckCircle, Clock,
+  FileText, FolderSimple, ListBullets, Video, WarningCircle,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { MaterialStatus } from "@/features/materials/components/material-status";
-import { cn } from "@/lib/utils";
+import type { AppRouter } from "@/server/trpc/routers/_app";
 import { LectureNotebook } from "./lecture-notebook";
 
-type Desk = inferRouterOutputs<AppRouter>["dashboard"]["getStats"];
+export type Desk = inferRouterOutputs<AppRouter>["dashboard"]["getStats"];
+type Lecture = NonNullable<Desk["featured"]>;
 const destinations: Record<string, string> = { topics: "Topic outline", guide: "Study guide", ask: "Ask your notes", resources: "Resources" };
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const studyTools = [
+  { tab: "topics", label: "Topic outline", description: "Find the main ideas in these notes.", icon: ListBullets },
+  { tab: "guide", label: "Study guide", description: "Review the key points and terms.", icon: BookOpen },
+  { tab: "ask", label: "Ask your notes", description: "Ask a question and check the cited source.", icon: ChatCircleText },
+  { tab: "resources", label: "Related resources", description: "Find videos and papers for a topic.", icon: Video },
+];
 
-export function FeaturedLecture({ lecture }: { lecture: NonNullable<Desk["featured"]> }) {
+function lectureHref(id: string) {
+  return `/library/${encodeURIComponent(id)}`;
+}
+
+export function LibrarySnapshot({ totalMaterials, recentMaterials }: Pick<Desk, "totalMaterials" | "recentMaterials">) {
+  const ready = recentMaterials.filter(({ status }) => status === "ready").length;
+  const failed = recentMaterials.filter(({ status }) => status === "error").length;
+  const scope = recentMaterials.length === 1 ? "Latest upload" : recentMaterials.length > 1 ? `Last ${recentMaterials.length} uploads` : "No recent uploads";
+  const totals = [
+    { label: "Library notes", value: totalMaterials, scope: "All uploads", icon: FolderSimple },
+    { label: "Ready to study", value: ready, scope, icon: CheckCircle },
+    { label: "In progress", value: recentMaterials.length - ready - failed, scope, icon: Clock },
+    { label: "Needs attention", value: failed, scope, icon: WarningCircle },
+  ];
+
+  return (
+    <section aria-label="Library at a glance">
+      <dl className="grid grid-cols-2 gap-2 sm:gap-3 @min-[45rem]/desk:grid-cols-4">
+        {totals.map(({ label, value, scope, icon: Icon }) => (
+          <div key={label} className="relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-surface px-3 py-3 sm:px-4">
+            <dt className="relative text-xs font-medium leading-5 text-muted-foreground sm:text-sm">{label}</dt>
+            <dd className="relative text-2xl font-medium leading-7 tracking-tight tabular-nums sm:text-[28px] sm:leading-8">{value.toLocaleString()}</dd>
+            <dd className="relative text-xs leading-4 text-muted-foreground">{scope}</dd>
+            <span className="absolute inset-y-0 right-0 hidden w-[30%] max-w-20 place-items-center border-l border-border/70 bg-muted/60 text-primary @min-[26rem]/desk:grid @min-[45rem]/desk:hidden @min-[55rem]/desk:grid" aria-hidden="true">
+              <span className="grid size-8 place-items-center rounded-sm border border-border bg-surface sm:size-9"><Icon className="size-5" /></span>
+            </span>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+export function FeaturedLecture({ lecture }: { lecture: Lecture }) {
   const ready = lecture.status === "ready";
   const failed = lecture.status === "error";
-  const opened = lecture.lastOpenedAt !== null;
-  const href = `/library/${encodeURIComponent(lecture.id)}`;
+  const opened = ready && lecture.lastOpenedAt !== null;
+  const href = lectureHref(lecture.id);
   const destination = lecture.resumeTopic ?? destinations[lecture.lastStudyTab ?? ""] ?? "Overview";
   const resume = new URLSearchParams();
   if (ready && opened && lecture.lastStudyTab && lecture.lastStudyTab !== "overview") {
     resume.set("tab", lecture.lastStudyTab);
     if (lecture.lastStudyTab === "topics" && lecture.lastTopicId) resume.set("topic", lecture.lastTopicId);
   }
-  return <section aria-labelledby="desk-lecture" className={cn("grid overflow-hidden rounded-xl border", ready ? "border-primary/20 bg-accent/70 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : failed ? "border-destructive/35 bg-destructive/5" : "border-border bg-muted/50")}>
-    <div className="min-w-0 px-4 py-3 sm:p-8 lg:p-9">
-      {ready ? <p className="flex items-center gap-2 text-sm font-medium text-accent-foreground"><BookmarkSimple weight="fill" aria-hidden="true" className="size-4" />{opened ? "Last studied" : "Ready to study"}</p> : <MaterialStatus status={lecture.status} />}
-      <h2 id="desk-lecture" className="mt-1.5 line-clamp-2 sm:mt-4 break-words text-xl min-[400px]:text-2xl font-medium leading-tight tracking-tight sm:text-3xl" title={lecture.title}>{lecture.title}</h2>
-      <div className="mt-1.5 flex flex-wrap sm:mt-3 items-center gap-x-3 gap-y-1 text-xs leading-5 text-foreground/75">
-        {opened ? <span className="line-clamp-2 break-words" title={destination}>Resume at: <strong className="font-medium text-foreground">{destination}</strong></span> : <span>{lecture.fileType.toUpperCase()}</span>}<span className={opened ? "hidden sm:inline" : undefined}>{opened ? "Opened" : "Added"} <time dateTime={new Date(lecture.lastOpenedAt ?? lecture.createdAt).toISOString()}>{date.format(new Date(lecture.lastOpenedAt ?? lecture.createdAt))}</time></span>
+  const action = ready ? (opened ? "Continue studying" : "Start studying") : failed ? "Review issue" : "Check progress";
+
+  return (
+    <section aria-labelledby="desk-lecture" className="@container/lecture flex min-w-0 flex-col rounded-xl border border-border bg-surface p-3 sm:p-4">
+      <div className="mb-3 flex min-h-8 items-center justify-between gap-2 px-1">
+        <h2 id="desk-lecture" className="text-base font-medium">{opened ? "Pick up where you left off" : "Up next"}</h2>
+        {ready && opened ? (
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <BookmarkSimple className="size-3.5" aria-hidden="true" /> <span className="hidden @min-[18rem]/lecture:inline">Last studied</span>
+          </span>
+        ) : <MaterialStatus status={lecture.status} />}
       </div>
-      {!ready && <p className="mt-3 max-w-sm text-sm leading-6 text-foreground/80">{failed ? "These notes couldn’t be prepared. Open the document for details." : "Your notes are being prepared. You can check their progress now."}</p>}
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 sm:mt-6"><Button asChild><Link href={resume.size ? `${href}?${resume}` : href}>{ready ? opened ? "Continue studying" : "Start studying" : failed ? "Review issue" : "Check progress"}<ArrowRight aria-hidden="true" /></Link></Button>
-        {lecture.outline.length > 0 && <Link href={`${href}?tab=topics`} className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden">Outline</Link>}
+      <div className="relative isolate flex min-h-46 flex-1 items-center overflow-hidden rounded-lg bg-muted/60 px-4 py-5 sm:px-5">
+        {ready && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[36%] place-items-center border-l border-border/70 bg-accent/70 @min-[23rem]/lecture:grid">
+            <div className="w-full max-w-48"><LectureNotebook /></div>
+          </div>
+        )}
+        <div className={ready ? "min-w-0 @min-[23rem]/lecture:max-w-[63%]" : "min-w-0"}>
+          <p className="flex items-center gap-1.5 text-xs font-medium leading-5 text-muted-foreground">
+            <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" /> {lecture.fileType.toUpperCase()} lecture notes
+          </p>
+          <h3 title={lecture.title} className="mt-2 line-clamp-2 wrap-anywhere text-xl font-medium leading-7 tracking-tight sm:text-2xl sm:leading-8">{lecture.title}</h3>
+          <p className="mt-1 line-clamp-2 max-w-xs wrap-anywhere text-sm leading-5 text-muted-foreground">
+            {ready ? opened ? <>Resume at <span title={destination} className="font-medium text-foreground">{destination}</span>.</> : "Open these notes to start studying."
+              : failed ? "These notes couldn’t be prepared. Open the document for details."
+              : "Your notes are being prepared. Open the document to check progress."}
+          </p>
+          <Button asChild variant={ready ? "default" : "outline"} className="mt-4">
+            <Link href={resume.size ? `${href}?${resume}` : href}>{action}<ArrowRight aria-hidden="true" /></Link>
+          </Button>
+        </div>
       </div>
-    </div>
-    {lecture.outline.length > 0 ? <div className="hidden min-w-0 border-t border-primary/15 bg-surface/55 sm:block sm:px-8 sm:py-4 md:my-6 md:flex md:flex-col md:justify-center md:border-t-0 md:border-l md:bg-transparent md:py-0">
-      <h3 className="flex items-center gap-2 text-sm font-medium"><ListBullets aria-hidden="true" className="size-4 text-primary" />In these notes</h3>
-      <div className="flex items-center gap-3 sm:block">
-        <ul className="min-w-0 flex-1 divide-y divide-primary/10 sm:mt-2">{lecture.outline.map((topic) => <li key={topic.id}>
-          <Link href={`${href}?tab=topics&topic=${encodeURIComponent(topic.id)}`} className="group flex min-h-11 items-center gap-2 rounded-sm py-2 text-sm leading-5 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="line-clamp-2 min-w-0 flex-1 break-words" title={topic.title}>{topic.title}</span><CaretRight aria-hidden="true" className="hidden size-3.5 shrink-0 text-primary sm:block" />
-          </Link></li>)}</ul>
+      {ready && lecture.outline.length > 0 && (
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-1">
+          <span className="text-xs text-muted-foreground">In these notes:</span>
+          {lecture.outline.map((topic) => (
+            <Button key={topic.id} asChild variant="outline" size="sm" className="min-w-0 max-w-full shrink justify-start md:h-7 [@media(pointer:coarse)]:min-h-11">
+              <Link href={`${href}?tab=topics&topic=${encodeURIComponent(topic.id)}`} title={topic.title}><span className="truncate">{topic.title}</span></Link>
+            </Button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LectureTools({ lecture }: { lecture: Lecture }) {
+  const href = lectureHref(lecture.id);
+
+  return (
+    <section aria-labelledby="desk-tools" className="rounded-xl border border-border bg-surface p-3 sm:p-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+        <h2 id="desk-tools" className="text-base font-medium">Study tools</h2>
+        <p title={lecture.title} className="min-w-0 truncate text-xs text-muted-foreground">For {lecture.title}</p>
       </div>
-    </div> : ready && <div className="hidden w-44 justify-self-center self-center md:block lg:w-48"><LectureNotebook /></div>}
-  </section>;
+      <ul className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:gap-3 @min-[45rem]/desk:grid-cols-4">
+        {studyTools.map(({ tab, label, description, icon: Icon }) => (
+          <li key={tab} className="min-w-0">
+            <Link href={`${href}?tab=${tab}`} className="group flex h-full min-h-11 flex-col gap-3 rounded-lg border border-border bg-background p-3 outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-4">
+              <span aria-hidden="true" className="relative grid h-14 w-16 place-items-center rounded-md border border-border bg-surface text-primary before:absolute before:inset-x-2 before:-top-1 before:-z-10 before:h-2 before:rounded-t-sm before:bg-border isolate group-hover:bg-accent">
+                <Icon className="size-6" />
+              </span>
+              <span className="flex flex-1 flex-col gap-1">
+                <span className="flex items-center justify-between gap-2 text-sm font-medium">{label}<ArrowRight className="size-3.5 shrink-0 text-primary" aria-hidden="true" /></span>
+                <span className="text-xs leading-5 text-muted-foreground">{description}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function UploadDate({ value }: { value: Date }) {
+  const added = new Date(value);
+  return <time dateTime={added.toISOString()} aria-label={`Added ${date.format(added)}`} title={date.format(added)}>{shortDate.format(added)}</time>;
 }
 
 export function LectureList({ items }: { items: Desk["recentMaterials"] }) {
-  return <ul className="divide-y divide-border border-y border-border">{items.map((lecture) => {
-    const added = new Date(lecture.createdAt);
-    return <li key={lecture.id}>
-      <Link href={`/library/${encodeURIComponent(lecture.id)}`} className="group flex min-h-14 min-w-0 items-center gap-3 rounded-sm px-1 py-2 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-16 sm:gap-4 sm:px-2 sm:py-3">
-        <span className="hidden size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground min-[400px]:flex"><FileText aria-hidden="true" className="size-5" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p title={lecture.title} className="line-clamp-2 break-words text-sm font-medium leading-5 underline-offset-4 group-hover:text-primary group-hover:underline group-focus-visible:underline">{lecture.title}</p>
-            <span className="hidden sm:inline-flex"><MaterialStatus status={lecture.status} /></span>
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-4 text-muted-foreground sm:mt-1">
-            <span>{lecture.fileType.toUpperCase()}</span><span aria-hidden="true">·</span>
-            <time dateTime={added.toISOString()} title={date.format(added)} className="whitespace-nowrap"><span className="sr-only sm:not-sr-only">Added </span><span className="sm:hidden" aria-hidden="true">{shortDate.format(added)}</span><span className="sr-only sm:not-sr-only">{date.format(added)}</span></time>
-            <span className="ml-1 inline-flex sm:hidden"><MaterialStatus status={lecture.status} /></span>
-          </div>
-        </div>
-      </Link>
-    </li>;
-  })}</ul>;
+  return (
+    <table className="w-full table-fixed border-separate border-spacing-y-1 text-left">
+      <thead className="text-xs text-muted-foreground">
+        <tr>
+          <th scope="col" className="px-2 py-1 font-normal">Lecture</th>
+          <th scope="col" className="hidden w-18 px-2 py-1 font-normal @min-[21rem]/notes:table-cell">Added</th>
+          <th scope="col" className="w-26 px-2 py-1 font-normal">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((lecture) => (
+          <tr key={lecture.id} className="bg-muted/60 text-sm hover:bg-muted">
+            <td className="rounded-l-sm">
+              <Link href={lectureHref(lecture.id)} className="group flex min-h-11 min-w-0 items-center gap-2 rounded-sm px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <FileText aria-hidden="true" className="hidden size-4 shrink-0 text-primary min-[360px]:block" />
+                <span className="min-w-0">
+                  <span title={lecture.title} className="block truncate font-medium underline-offset-4 group-hover:underline group-focus-visible:underline">{lecture.title}</span>
+                  <span className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
+                    {lecture.fileType.toUpperCase()} <span className="@min-[21rem]/notes:hidden"><UploadDate value={lecture.createdAt} /></span>
+                  </span>
+                </span>
+              </Link>
+            </td>
+            <td className="hidden whitespace-nowrap px-2 text-xs text-muted-foreground @min-[21rem]/notes:table-cell"><UploadDate value={lecture.createdAt} /></td>
+            <td className="rounded-r-sm px-2"><MaterialStatus status={lecture.status} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 export function FirstLectureGuide() {
-  return <section aria-labelledby="desk-guide"><h2 id="desk-guide" className="text-lg font-medium">After you upload</h2>
-    <ul className="mt-3 grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:pt-5">
-      {[
-        { icon: BookOpen, title: "Read the overview", description: "See the main ideas from your lecture in one place." },
-        { icon: BookBookmark, title: "Explore a topic", description: "Follow a concept into the outline and related readings." },
-        { icon: ChatCircleText, title: "Ask your notes", description: "Ask a follow-up and check the cited page or section." },
-      ].map(({ icon: Icon, title, description }) => <li key={title} className="flex gap-3 py-4 sm:block sm:px-5 sm:py-0 sm:first:pl-0 sm:last:pr-0">
-        <Icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" /><div><h3 className="text-sm font-medium sm:mt-3">{title}</h3><p className="mt-1 max-w-64 text-sm leading-6 text-muted-foreground">{description}</p></div>
-      </li>)}
-    </ul></section>;
+  return (
+    <section aria-labelledby="desk-guide" className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <h2 id="desk-guide" className="text-base font-medium">After you upload</h2>
+      <ol className="mt-2 divide-y divide-border">
+        {[
+          { icon: BookOpen, title: "Read the overview", description: "Get the main ideas from the lecture." },
+          { icon: ListBullets, title: "Explore a topic", description: "Follow an idea into the outline and related resources." },
+          { icon: ChatCircleText, title: "Ask your notes", description: "Ask a follow-up and check the cited page or section." },
+        ].map(({ icon: Icon, title, description }) => (
+          <li key={title} className="flex items-start gap-3 py-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-accent text-accent-foreground"><Icon className="size-4" aria-hidden="true" /></span>
+            <div><h3 className="text-sm font-medium">{title}</h3><p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p></div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }

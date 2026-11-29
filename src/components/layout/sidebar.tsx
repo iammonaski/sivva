@@ -105,14 +105,14 @@ export function Sidebar() {
             aria-current={active ? "page" : undefined}
             aria-label={item.label}
             className={cn(
-              "relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 lg:px-0 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring lg:h-[38px] lg:w-full lg:justify-start lg:gap-0",
+              "relative flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-sm px-1.5 text-xs leading-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-1.5 sm:px-2 sm:text-[13px] lg:h-9 lg:min-h-0 lg:w-full lg:justify-start lg:gap-0 lg:px-0",
               active
                 ? "bg-accent font-medium text-accent-foreground"
-                : "font-normal text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                : "font-normal text-foreground/75 hover:bg-muted hover:text-foreground active:bg-border",
             )}
           >
-            <span className="hidden shrink-0 items-center justify-center min-[400px]:flex lg:w-[38px]">
-              <Icon size={18} weight="regular" aria-hidden="true" />
+            <span className="flex shrink-0 items-center justify-center lg:w-[38px]">
+              <Icon size={18} weight={active ? "fill" : "regular"} aria-hidden="true" />
             </span>
             <span
               className={cn(
@@ -143,7 +143,7 @@ export function Sidebar() {
         aria-label="Workspace sidebar"
         data-collapsed={collapsed}
         className={cn(
-          "relative z-10 flex shrink-0 flex-row items-center gap-1 sm:gap-2 rounded-xl border border-border bg-surface px-2 py-1.5 transition-[width] duration-200 ease-out motion-reduce:transition-none max-lg:sticky max-lg:top-2 max-lg:z-30 lg:h-full lg:flex-col lg:items-stretch lg:gap-0 lg:p-0",
+          "relative z-10 flex shrink-0 flex-row items-center gap-1 border-b border-border bg-background px-2 py-1.5 transition-[width] duration-200 ease-out motion-reduce:transition-none max-lg:sticky max-lg:top-0 max-lg:z-30 sm:gap-2 lg:h-full lg:flex-col lg:items-stretch lg:gap-0 lg:border-r lg:border-b-0 lg:p-0 dark:bg-surface",
           collapsed ? "lg:w-16" : "lg:w-56",
         )}
       >
@@ -174,7 +174,7 @@ export function Sidebar() {
                 variant="ghost"
                 size="icon-sm"
                 className={cn(
-                  "absolute top-5 hidden size-8 text-muted-foreground lg:inline-flex lg:size-8",
+                  "absolute top-5 hidden size-8 text-foreground/75 hover:bg-border/60 lg:inline-flex lg:size-8",
                   collapsed ? "left-[15px]" : "right-3",
                 )}
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -197,6 +197,7 @@ export function Sidebar() {
         />
 
         <div className="ml-auto min-w-0 lg:ml-0 lg:min-h-0 lg:flex-1 lg:px-3 lg:pb-3 lg:overflow-y-auto">
+          {!collapsed && <p className="mb-2 hidden px-2 text-xs text-muted-foreground lg:block">Workspace</p>}
           <nav
             id="workspace-navigation"
             aria-label="Main navigation"
@@ -220,8 +221,8 @@ export function Sidebar() {
                 <div aria-busy="true" aria-label="Fetching recent documents" className="space-y-1">
                   {["w-28", "w-24", "w-32"].map((width) => (
                     <div key={width} className="flex h-8 items-center gap-2 px-2">
-                      <Skeleton className="size-4 shrink-0" />
-                      <Skeleton className={cn("h-3", width)} />
+                      <Skeleton className="size-4 shrink-0 bg-border" />
+                      <Skeleton className={cn("h-3 bg-border", width)} />
                     </div>
                   ))}
                 </div>
@@ -248,7 +249,7 @@ export function Sidebar() {
                         <Link
                           href={href}
                           title={material.title}
-                          className="flex h-8 min-w-0 items-center rounded-md text-xs text-muted-foreground outline-none transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex h-8 min-w-0 items-center rounded-sm text-xs text-foreground/75 outline-none transition-colors hover:bg-border/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="flex w-[38px] shrink-0 justify-center">
                             <FileText size={16} weight="regular" aria-hidden="true" />
@@ -292,7 +293,7 @@ export function Sidebar() {
                   <Button
                     variant="ghost"
                     aria-label={`${session.user.name || "Student"}, open profile menu`}
-                    className="size-11 justify-center gap-0 px-0 text-left font-normal lg:h-[38px] lg:w-full lg:justify-start lg:px-0"
+                    className="size-11 justify-center gap-0 px-0 text-left font-normal hover:bg-border/60 lg:h-[38px] lg:w-full lg:justify-start lg:px-0"
                   >
                     <span className="flex shrink-0 items-center justify-center lg:w-[38px]">
                       <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-md bg-muted text-xs font-medium text-foreground">
