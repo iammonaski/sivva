@@ -31,6 +31,7 @@
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "sonner": "^2.0.8",
     "superjson": "^2.2.7",
     "tailwind-merge": "^3.7.1",
     "unpdf": "^2.2.1",
