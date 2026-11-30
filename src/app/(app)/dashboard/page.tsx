@@ -83,7 +83,7 @@ export default function DashboardPage() {
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-study-updates>{announcement}</div>
       <DashboardNavbar>
         <div className={cn("grid min-w-0 items-start gap-x-2 max-md:basis-full md:flex", featured && "grid-cols-[minmax(0,1fr)_auto]")} onKeyDown={(event) => { if (event.key === "Escape" && searching) clearSearch(); }}>
-          <SearchInput id="desk-search" label="Search all lecture notes" placeholder="Search notes…" value={search} maxLength={255} onValueChange={setSearch} className="min-w-0 md:w-48 md:flex-1" />
+          <SearchInput id="desk-search" label="Search all lecture notes" placeholder="Search notes…" value={search} maxLength={255} onValueChange={setSearch} className="md:w-72" />
           {!!featured && <UploadDocument className="min-w-0" label="Add notes" compactOnMobile />}
         </div>
       </DashboardNavbar>

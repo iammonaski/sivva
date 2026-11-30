@@ -608,37 +608,53 @@ export function DocumentAnalysis({
   }
 
   const previousTopicTitle = topics.find((t) => t.id === savedTopic)?.title;
+  const firstTopic = topics[0];
   const isTopicsTab = tab === "topics";
   const activeQuery = isTopicsTab || tab === "resources" ? topicsQuery : guide;
   const { isLoading: loading, error } = activeQuery;
 
-  // ── Topics tab: two-column layout on desktop, picker + pane on mobile ──
-  if (isTopicsTab) {
-    return (
-      <div className="flex min-h-0 flex-col">
-        {/* Tab bar */}
-        <TabBar tab={tab} onSwitch={switchTab} />
-
-        {/* Loading / error */}
-        {loading ? (
+  return (
+    <Tabs value={tab} onValueChange={switchTab} className="@container/study min-w-0 gap-0">
+      <div className="overflow-x-auto overscroll-x-contain border-b border-border">
+        <TabsList
+          variant="line"
+          aria-label="Study workspace"
+          className="min-h-11 min-w-full justify-start gap-1 p-0 sm:gap-3 md:min-h-9 group-data-[orientation=horizontal]/tabs:h-auto"
+        >
+          {tabs.map((item) => (
+            <TabsTrigger
+              key={item.value}
+              value={item.value}
+              className="min-h-11 flex-none gap-2 px-3.5 group-data-[orientation=horizontal]/tabs:after:bottom-0 data-[state=active]:text-primary sm:px-4 md:min-h-9 dark:data-[state=active]:text-primary"
+            >
+              <item.icon className="size-[17px]" aria-hidden="true" />
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+      <TabsContent key={tab} value={tab} className="pt-5 sm:pt-6">
+        {tab === "ask" ? (
+          <TutorChat materialId={materialId} />
+        ) : loading ? (
           <section
             aria-busy="true"
-            aria-label="Fetching topics"
-            className="mt-4 space-y-4 rounded-xl border border-border bg-surface p-6"
+            aria-label={isTopicsTab ? "Fetching topics" : "Fetching study content"}
+            className="space-y-4 rounded-xl border border-border bg-surface p-6"
           >
             <Skeleton className="h-6 w-1/3" />
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-40 w-full" />
           </section>
         ) : error ? (
-          <div role="alert" className="mt-4 space-y-3">
+          <div role="alert" className="space-y-3">
             <p className="text-destructive">{error.message}</p>
-            <Button variant="outline" onClick={() => void topicsQuery.refetch()}>
+            <Button variant="outline" onClick={() => void activeQuery.refetch()}>
               Retry
             </Button>
           </div>
-        ) : (
-          <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface">
+        ) : isTopicsTab ? (
+          <div className="overflow-hidden rounded-xl border border-border bg-surface">
             {/* Desktop: sidebar + pane */}
             <div className="hidden lg:flex lg:min-h-[520px]">
               {/* Sidebar */}
@@ -692,50 +708,6 @@ export function DocumentAnalysis({
               />
             </div>
           </div>
-        )}
-      </div>
-    );
-  }
-
-  // ── All other tabs ──────────────────────────────────────────────────────
-  return (
-    <Tabs value={tab} onValueChange={switchTab}>
-      <TabsList
-        variant="line"
-        aria-label="Study workspace"
-        className="w-full flex-wrap justify-start border-b border-border group-data-[orientation=horizontal]/tabs:h-auto"
-      >
-        {tabs.map((item) => (
-          <TabsTrigger
-            key={item.value}
-            value={item.value}
-            className="min-h-11 flex-none px-3 md:min-h-9 md:px-4"
-          >
-            <item.icon size={18} aria-hidden="true" />
-            {item.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      <TabsContent key={tab} value={tab} className="pt-6">
-        {tab === "ask" ? (
-          <TutorChat materialId={materialId} />
-        ) : loading ? (
-          <section
-            aria-busy="true"
-            aria-label="Fetching study content"
-            className="space-y-4 rounded-xl border border-border bg-surface p-6"
-          >
-            <Skeleton className="h-6 w-1/3" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </section>
-        ) : error ? (
-          <div role="alert" className="space-y-3">
-            <p className="text-destructive">{error.message}</p>
-            <Button variant="outline" onClick={() => void activeQuery.refetch()}>
-              Retry
-            </Button>
-          </div>
         ) : tab === "resources" ? (
           <TopicResources materialId={materialId} topics={topicsQuery.data ?? []} />
         ) : !guide.data ? (
@@ -743,14 +715,52 @@ export function DocumentAnalysis({
             No study guide was found. Refresh or upload the document again.
           </p>
         ) : tab === "overview" ? (
-          <section className="rounded-xl border border-border bg-surface p-6 sm:p-8">
-            <h2 className="mb-5 text-xl font-medium">Document overview</h2>
-            <StudyText text={guide.data.overview} />
-            <p className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
-              Generated from your document. Check important details against the
-              original.
-            </p>
-          </section>
+          <div className="grid min-w-0 gap-4 @min-[47rem]/study:grid-cols-[minmax(0,1fr)_17rem] @min-[66rem]/study:grid-cols-[minmax(0,1fr)_20rem]">
+            <section aria-labelledby="document-overview" className="min-w-0 rounded-xl border border-border bg-surface p-5 sm:p-7 lg:p-8">
+              <div className="mb-5 flex items-center gap-3">
+                <FileText className="size-5 shrink-0 text-primary" weight="duotone" aria-hidden="true" />
+                <h2 id="document-overview" className="text-xl font-medium tracking-tight sm:text-2xl">Document overview</h2>
+              </div>
+              <div className="[&>div]:max-w-[68ch] [&>div]:leading-7 sm:[&>div]:text-base sm:[&>div]:leading-8">
+                <StudyText text={guide.data.overview} />
+              </div>
+              <p className="mt-6 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+                Generated from your document. Check important details against the original.
+              </p>
+            </section>
+            <section aria-labelledby="study-document" className="-order-1 min-w-0 self-start rounded-xl border border-border bg-accent/30 p-5 sm:p-6 @min-[47rem]/study:order-none">
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground">
+                  <BookOpen className="size-5" weight="duotone" aria-hidden="true" />
+                </span>
+                <h2 id="study-document" className="text-lg font-medium tracking-tight">Study this document</h2>
+              </div>
+              {topicsQuery.isLoading ? (
+                <div className="mt-4 space-y-3" aria-busy="true" aria-label="Fetching topics">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : topicsQuery.error ? (
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">Open Topics to retry loading the outline.</p>
+              ) : firstTopic ? (
+                <>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    {topics.length} {topics.length === 1 ? "topic" : "topics"} in your study outline.
+                  </p>
+                  <p className="mt-4 border-t border-border pt-4 text-sm leading-6 wrap-anywhere">
+                    <span className="block text-xs text-muted-foreground">First topic</span>
+                    <span className="font-medium">{firstTopic.title}</span>
+                  </p>
+                  <Button className="mt-4 w-full justify-between" onClick={() => handleSelectTopic(firstTopic.id)}>
+                    Start studying
+                    <ArrowRight aria-hidden="true" />
+                  </Button>
+                </>
+              ) : (
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">No topics were found. You can still read the overview or ask about the document.</p>
+              )}
+            </section>
+          </div>
         ) : (
           /* guide tab */
           <section className="space-y-8">
@@ -810,46 +820,5 @@ export function DocumentAnalysis({
         )}
       </TabsContent>
     </Tabs>
-  );
-}
-
-// ─── Shared tab bar (used for Topics standalone layout) ─────────────────────
-
-function TabBar({
-  tab,
-  onSwitch,
-}: {
-  tab: StudyTab;
-  onSwitch: (value: string) => void;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Study workspace"
-      className="flex flex-wrap gap-0 border-b border-border"
-    >
-      {tabs.map((item) => {
-        const active = item.value === tab;
-        return (
-          <button
-            key={item.value}
-            role="tab"
-            type="button"
-            aria-selected={active}
-            aria-label={item.label}
-            onClick={() => onSwitch(item.value)}
-            className={cn(
-              "flex min-h-11 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-9 md:px-4",
-              active
-                ? "border-primary font-medium text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <item.icon size={16} aria-hidden="true" />
-            {item.label}
-          </button>
-        );
-      })}
-    </div>
   );
 }
