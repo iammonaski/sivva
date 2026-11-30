@@ -11,6 +11,16 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { trpc } from "@/lib/trpc/client";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -31,6 +41,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const router = useRouter();
   const utils = trpc.useUtils();
   const [startedAfterProcessing, setStartedAfterProcessing] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const material = trpc.material.getById.useQuery({ id: materialId });
   const params = useSearchParams();
   const tab = studyTabSchema.catch("overview").parse(params.get("tab"));
@@ -208,10 +219,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
               <DropdownMenuItem
                 variant="destructive"
                 disabled={deletion.isPending}
-                onSelect={(event) => {
-                  event.preventDefault();
-                  deletion.mutate({ id: materialId });
-                }}
+                onSelect={() => setConfirmDeleteOpen(true)}
               >
                 <Trash size={15} aria-hidden="true" />
                 Delete document
@@ -220,6 +228,31 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
           </DropdownMenu>
         </div>
       </div>
+
+      <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this document?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground wrap-anywhere">
+                {material.data.title}
+              </span>{" "}
+              and all of its study data will be permanently removed. This
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deletion.isPending}
+              onClick={() => deletion.mutate({ id: materialId })}
+            >
+              Delete document
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ── Status alerts ── */}
       {currentSave &&
