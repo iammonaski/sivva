@@ -4,16 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   BookOpen,
+  CalendarBlank,
   DotsThree,
   DownloadSimple,
+  FileDoc,
+  FilePdf,
   Trash,
 } from "@phosphor-icons/react";
 import { trpc } from "@/lib/trpc/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -117,81 +118,59 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const isHandoff =
     enteredReady === false && currentStatus === "ready" && !startedAfterProcessing;
 
+  const FileIcon = material.data.fileType === "pdf" ? FilePdf : FileDoc;
+  const fileSize = `${(material.data.fileSize / 1024 / 1024).toFixed(2)} MB`;
+  const uploadedDate = new Date(material.data.createdAt).toLocaleDateString(
+    undefined,
+    { month: "short", day: "numeric", year: "numeric" },
+  );
+
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-5 sm:space-y-6">
       <span className="sr-only" role="status" aria-atomic="true">
         {isHandoff ? "Your lecture is ready to study." : ""}
       </span>
 
-      {/* ── Compact workspace header ── */}
-      <div className="flex min-w-0 items-start gap-3 sm:items-center">
-        {/* Back link */}
-        <Link
-          href="/library"
-          className="inline-flex min-h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-md text-sm text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="Back to Library"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Library</span>
-        </Link>
-
-        {/* Title block */}
+      <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-4 sm:gap-x-5">
+        <span className="relative grid size-14 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground sm:size-[5.25rem] sm:rounded-xl" aria-hidden="true">
+          <FileIcon className="size-8 sm:size-11" weight="duotone" />
+        </span>
         <div className="min-w-0 flex-1">
-          <h1
-            className="truncate text-lg font-semibold leading-6 text-foreground sm:text-xl"
-            title={material.data.title}
-          >
+          <h1 className="text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-[2rem]">
             {material.data.title}
           </h1>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <Badge className="shrink-0">
-              {material.data.fileType.toUpperCase()}
-            </Badge>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:text-sm">
             <MaterialStatus status={currentStatus ?? material.data.status} />
+            <span>{material.data.fileType.toUpperCase()}</span>
+            <span className="hidden sm:inline">{fileSize}</span>
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
+              <CalendarBlank className="size-4" aria-hidden="true" />
+              <time dateTime={new Date(material.data.createdAt).toISOString()}>{uploadedDate}</time>
+            </span>
           </div>
         </div>
 
-        {/* Action area: download + overflow */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          {/* Download original */}
-          <a
-            href={`/api/materials/${encodeURIComponent(materialId)}/file`}
-            download
-            aria-label="Download original file"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-primary outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <DownloadSimple size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">Download</span>
-          </a>
+        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:self-start sm:pt-1">
+          <Button asChild variant="outline">
+            <a href={`/api/materials/${encodeURIComponent(materialId)}/file`} download aria-label="Download original file">
+              <DownloadSimple aria-hidden="true" />
+              Download
+            </a>
+          </Button>
 
-          {/* Overflow: metadata + delete */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="More options"
-                className="size-9"
-              >
-                <DotsThree size={18} aria-hidden="true" />
+              <Button variant="outline" size="icon" aria-label="More options">
+                <DotsThree weight="bold" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
-              {/* Metadata */}
               <div className="px-3 py-2.5">
-                <p
-                  className="max-w-48 break-all text-xs font-medium text-foreground"
-                  title={material.data.fileName}
-                >
+                <p className="max-w-48 wrap-anywhere text-xs font-medium text-foreground">
                   {material.data.fileName}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {(material.data.fileSize / 1024 / 1024).toFixed(2)} MB
-                  &middot;{" "}
-                  {new Date(material.data.createdAt).toLocaleDateString(
-                    undefined,
-                    { month: "short", day: "numeric", year: "numeric" },
-                  )}
+                  {fileSize} &middot; {uploadedDate}
                 </p>
               </div>
               <DropdownMenuSeparator />
@@ -215,7 +194,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </header>
 
       {/* ── Status alerts ── */}
       {currentSave &&

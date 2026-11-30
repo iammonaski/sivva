@@ -110,9 +110,60 @@ body {
   font-family: var(--font-sans);
 }
 
+.workspace-header-sticky {
+  --workspace-header-surface: var(--surface);
+  --workspace-header-divider-opacity: 35%;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) var(--workspace-header-divider-opacity), transparent);
+  background-color: var(--workspace-header-surface);
+}
+
+.dark .workspace-header-sticky {
+  --workspace-header-surface: var(--background);
+  --workspace-header-divider-opacity: 25%;
+}
+
+.workspace-header-sticky[data-scrolled] {
+  border-bottom-color: color-mix(in srgb, var(--border) 90%, transparent);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .workspace-header-sticky {
+    background-color: color-mix(in srgb, var(--workspace-header-surface) 86%, transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(115%);
+    backdrop-filter: blur(12px) saturate(115%);
+  }
+}
+
+@media (width >= 64rem) {
+  #main-content:has(.workspace-header-sticky) {
+    /* Match the sidebar's 0.75rem top inset plus its 2.75rem brand row. */
+    --workspace-header-height: 3.5rem;
+    container-type: inline-size;
+    scroll-padding-top: calc(var(--workspace-header-height) + 0.75rem);
+  }
+
+  @media (pointer: coarse) {
+    #main-content:has(.workspace-header-sticky) {
+      /* The 44px sidebar toggle needs room for the brand row's two borders. */
+      --workspace-header-height: calc(3.5rem + 2px);
+    }
+  }
+
+  .workspace-header-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: var(--workspace-header-height);
+    /* Fill the scroll pane without moving the controls out of the content gutters. */
+    margin-inline: calc((100% - 100cqi) / 2);
+    padding-inline: calc((100cqi - 100%) / 2);
+    padding-block: 0.25rem;
+  }
+}
+
 @media (width < 64rem) {
   html:has(.workspace-header) {
-    --workspace-header-height: calc(4.75rem + env(safe-area-inset-top, 0px));
+    --workspace-header-height: calc(4.5rem + env(safe-area-inset-top, 0px));
     scroll-padding-top: calc(var(--workspace-header-height) + 1.5rem);
   }
 
@@ -125,12 +176,15 @@ body {
     inset: 0 0 auto;
     z-index: 30;
     height: var(--workspace-header-height);
-    padding: calc(1.375rem + env(safe-area-inset-top, 0px)) 1rem 0.625rem;
+    padding: calc(1.125rem + env(safe-area-inset-top, 0px)) 1rem 0.625rem;
+  }
+
+  .workspace-header:not(.workspace-header-sticky) {
     border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
     background-color: var(--surface);
   }
 
-  .dark .workspace-header {
+  .dark .workspace-header:not(.workspace-header-sticky) {
     background-color: var(--background);
   }
 

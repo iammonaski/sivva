@@ -14,7 +14,7 @@ export default function AppLayout({
         <Sidebar />
       </React.Suspense>
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip outline-none lg:overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:py-8 has-[>[data-dashboard]]:max-w-none has-[>[data-library]]:max-w-none">
+        <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:py-8 lg:has-[.workspace-header-sticky]:pt-0 has-[>[data-dashboard]]:max-w-none has-[>[data-library]]:max-w-none has-[>[data-material-workspace]]:max-w-7xl">
           {children}
         </div>
       </main>
