@@ -25,11 +25,8 @@ export const chunks = pgTable(
   (table) => [
     index("chunks_material_id_idx").on(table.materialId),
     index("chunks_document_id_idx").on(table.documentId),
-    index("chunks_search_idx").using(
-      "gin",
-      sql`to_tsvector('english', ${table.content})`
-    ),
-  ]
+    index("chunks_search_idx").using("gin", sql`to_tsvector('english', ${table.content})`),
+  ],
 );
 
 export const chunksRelations = relations(chunks, ({ one }) => ({

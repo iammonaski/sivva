@@ -10,17 +10,13 @@ export const metadata: Metadata = {
   description: "Sign in or create an account for Sivva AI Study Companion",
 };
 
-export default function AuthLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <header className="flex items-center justify-between px-4 py-2 sm:px-8">
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
         >
           <ArrowLeft size={16} aria-hidden="true" />
           Back to home
@@ -34,7 +30,7 @@ export default function AuthLayout({
             <Link
               href="/"
               aria-label="Sivva home"
-              className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/10 bg-accent text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-primary/10 bg-accent text-primary transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
             >
               <LogoMark className="h-6 w-6" />
             </Link>

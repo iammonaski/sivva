@@ -66,7 +66,7 @@ export default function RegisterPage() {
   return (
     <div className="space-y-3">
       <div className="space-y-1 text-center">
-        <h1 className="text-xl font-semibold leading-7 tracking-tight text-foreground">
+        <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground">
           Create your Sivva account
         </h1>
         <p className="text-sm leading-5 text-muted-foreground">
@@ -75,7 +75,10 @@ export default function RegisterPage() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+        >
           {error}
         </div>
       )}
@@ -162,14 +165,19 @@ export default function RegisterPage() {
         </div>
 
         <Button type="submit" className="w-full" disabled={isLoading || isGoogleLoading}>
-          {isLoading && <CircleNotch aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
+          {isLoading && (
+            <CircleNotch aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+          )}
           Create account
         </Button>
       </form>
 
       <p className="text-center text-sm leading-5 text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/login" className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link
+          href="/login"
+          className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
           Sign in
         </Link>
       </p>

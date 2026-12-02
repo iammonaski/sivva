@@ -19,14 +19,18 @@ function mapResourceError(error: unknown): never {
   throw error;
 }
 
-const topicProcedure = protectedProcedure.input(z.object({
-  materialId: z.string().min(1).max(200),
-  topicId: z.uuid(),
-}));
+const topicProcedure = protectedProcedure.input(
+  z.object({
+    materialId: z.string().min(1).max(200),
+    topicId: z.uuid(),
+  }),
+);
 
 export const resourcesRouter = createTRPCRouter({
   findVideos: topicProcedure.query(({ ctx, input }) =>
-    findTopicVideos({ ...input, userId: ctx.user.id }).catch(mapResourceError)),
+    findTopicVideos({ ...input, userId: ctx.user.id }).catch(mapResourceError),
+  ),
   findPapers: topicProcedure.query(({ ctx, input }) =>
-    findTopicPapers({ ...input, userId: ctx.user.id }).catch(mapResourceError)),
+    findTopicPapers({ ...input, userId: ctx.user.id }).catch(mapResourceError),
+  ),
 });

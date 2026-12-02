@@ -35,11 +35,16 @@ export function NotificationsPopover() {
             </Popover.Close>
           </div>
           <div className="px-5 py-6 text-center">
-            <span className="mx-auto mb-3 grid size-10 place-items-center rounded-md bg-accent text-accent-foreground" aria-hidden="true">
+            <span
+              className="mx-auto mb-3 grid size-10 place-items-center rounded-md bg-accent text-accent-foreground"
+              aria-hidden="true"
+            >
               <Bell className="size-5" />
             </span>
             <p className="text-sm font-medium">No notifications yet</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">New notifications will appear here.</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              New notifications will appear here.
+            </p>
           </div>
         </Popover.Content>
       </Popover.Portal>

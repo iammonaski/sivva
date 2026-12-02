@@ -24,7 +24,7 @@ function isPreparing(status: string) {
 
 export default function LibraryPage() {
   return (
-    <div data-library className="grid min-w-0 w-full grid-cols-1 gap-4 sm:gap-5">
+    <div data-library className="grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-5">
       <LibraryNavbar />
 
       <Suspense fallback={<LibrarySkeleton />}>
@@ -151,7 +151,7 @@ function LibraryContent() {
   const hasMatches = filteredMaterials.length > 0;
 
   return (
-    <div className="@container/desk grid min-w-0 w-full grid-cols-1 gap-4 sm:gap-5">
+    <div className="@container/desk grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-5">
       {hasAnyMaterials && (
         <LibraryToolbar
           search={search}

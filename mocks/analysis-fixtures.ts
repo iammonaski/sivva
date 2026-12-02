@@ -9,14 +9,18 @@ export function createAnalysis(): DocumentAnalysis {
     ],
     studyGuide: {
       overview: "The lecture covers photosynthesis and the role of chlorophyll.",
-      keyConcepts: [{ term: "Photosynthesis", definition: "Conversion of light into chemical energy." }],
+      keyConcepts: [
+        { term: "Photosynthesis", definition: "Conversion of light into chemical energy." },
+      ],
       keyTerms: ["Photosynthesis", "Chlorophyll"],
     },
   };
 }
 
 export function createGeminiResponse({
-  output = createAnalysis(), finishReason = FinishReason.STOP, blockReason,
+  output = createAnalysis(),
+  finishReason = FinishReason.STOP,
+  blockReason,
 }: { output?: unknown; finishReason?: FinishReason; blockReason?: BlockedReason } = {}) {
   return Object.assign(new GenerateContentResponse(), {
     ...(blockReason ? { promptFeedback: { blockReason } } : {}),

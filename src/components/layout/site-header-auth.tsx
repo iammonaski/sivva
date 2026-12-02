@@ -14,10 +14,7 @@ export function SiteHeaderAuth() {
 
   if (session?.user) {
     return (
-      <Link
-        href="/dashboard"
-        className={buttonVariants({ size: "default", className: "px-4" })}
-      >
+      <Link href="/dashboard" className={buttonVariants({ size: "default", className: "px-4" })}>
         Dashboard
       </Link>
     );
@@ -27,14 +24,11 @@ export function SiteHeaderAuth() {
     <>
       <Link
         href="/login"
-        className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
       >
         Sign in
       </Link>
-      <Link
-        href="/register"
-        className={buttonVariants({ size: "default", className: "px-4" })}
-      >
+      <Link href="/register" className={buttonVariants({ size: "default", className: "px-4" })}>
         Get started
       </Link>
     </>

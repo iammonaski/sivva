@@ -6,12 +6,15 @@ import type { DocumentSection, ExtractedDocument } from "../types";
 
 export async function extractDocx(buffer: Buffer): Promise<ExtractedDocument> {
   validateDocxArchive(buffer);
-  const { value } = await mammoth.convertToHtml({ buffer }, {
-    externalFileAccess: false,
-    includeEmbeddedStyleMap: false,
-    // Do not decode/embed images. We only need text, never HTML in the UI.
-    convertImage: mammoth.images.imgElement(async () => ({ src: "" })),
-  });
+  const { value } = await mammoth.convertToHtml(
+    { buffer },
+    {
+      externalFileAccess: false,
+      includeEmbeddedStyleMap: false,
+      // Do not decode/embed images. We only need text, never HTML in the UI.
+      convertImage: mammoth.images.imgElement(async () => ({ src: "" })),
+    },
+  );
   const sections: DocumentSection[] = [];
   let heading: string | null = null;
   let headingText: string | null = null;
@@ -21,27 +24,30 @@ export async function extractDocx(buffer: Buffer): Promise<ExtractedDocument> {
     if (normalized) sections.push({ text: normalized, pageNumber: null, sectionHeading: heading });
     text = "";
   };
-  const parser = new Parser({
-    onopentag(name) {
-      if (/^h[1-6]$/.test(name)) {
-        flush();
-        headingText = "";
-      }
-      if (name === "br") text += "\n";
+  const parser = new Parser(
+    {
+      onopentag(name) {
+        if (/^h[1-6]$/.test(name)) {
+          flush();
+          headingText = "";
+        }
+        if (name === "br") text += "\n";
+      },
+      ontext(value) {
+        if (headingText !== null) headingText += value;
+        else text += value;
+      },
+      onclosetag(name) {
+        if (/^h[1-6]$/.test(name) && headingText !== null) {
+          heading = normalizeText(headingText);
+          text = `${heading}\n\n`;
+          headingText = null;
+        } else if (["p", "li", "tr"].includes(name)) text += "\n\n";
+        else if (["td", "th"].includes(name)) text += "\t";
+      },
     },
-    ontext(value) {
-      if (headingText !== null) headingText += value;
-      else text += value;
-    },
-    onclosetag(name) {
-      if (/^h[1-6]$/.test(name) && headingText !== null) {
-        heading = normalizeText(headingText);
-        text = `${heading}\n\n`;
-        headingText = null;
-      } else if (["p", "li", "tr"].includes(name)) text += "\n\n";
-      else if (["td", "th"].includes(name)) text += "\t";
-    },
-  }, { decodeEntities: true });
+    { decodeEntities: true },
+  );
   parser.write(value);
   parser.end();
   flush();

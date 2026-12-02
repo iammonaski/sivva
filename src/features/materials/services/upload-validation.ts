@@ -51,10 +51,16 @@ export async function readUploadForm(request: Request) {
       }
       parts.push(value);
     }
-    const form = await new Response(Buffer.concat(parts), { headers: { "content-type": contentType } }).formData();
+    const form = await new Response(Buffer.concat(parts), {
+      headers: { "content-type": contentType },
+    }).formData();
     const file = form.get("file");
     const title = form.get("title");
-    if (!(file instanceof File) || form.getAll("file").length !== 1 || (title !== null && typeof title !== "string")) {
+    if (
+      !(file instanceof File) ||
+      form.getAll("file").length !== 1 ||
+      (title !== null && typeof title !== "string")
+    ) {
       throw new MaterialError("INVALID_FILE", "Select one PDF or DOCX document.");
     }
     return { file, title: title ?? undefined };
@@ -79,10 +85,15 @@ export async function validateUpload({ file, title }: { file: File; title?: stri
     title: title ?? fileName.replace(/\.[^.]+$/, "").slice(0, 200),
   });
   if (!metadata.success) {
-    throw new MaterialError("INVALID_FILE", "Upload a non-empty PDF or DOCX with a valid filename and title.");
+    throw new MaterialError(
+      "INVALID_FILE",
+      "Upload a non-empty PDF or DOCX with a valid filename and title.",
+    );
   }
-  const expectedMime = extension === "pdf" ? "application/pdf"
-    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const expectedMime =
+    extension === "pdf"
+      ? "application/pdf"
+      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   if (file.type && file.type !== "application/octet-stream" && file.type !== expectedMime) {
     throw new MaterialError("INVALID_FILE", "The file type does not match its extension.");
   }

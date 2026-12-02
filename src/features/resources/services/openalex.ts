@@ -18,7 +18,11 @@ const readUrlSchema = z.url({ protocol: /^https$/ }).refine((url) => {
   return !username && !password;
 });
 
-const unavailable = () => new ResourceError("UNAVAILABLE", "OpenAlex search is unavailable right now. Try again in a moment.");
+const unavailable = () =>
+  new ResourceError(
+    "UNAVAILABLE",
+    "OpenAlex search is unavailable right now. Try again in a moment.",
+  );
 
 export async function searchOpenAlex(topicTitle: string) {
   const match = topicMatcher(topicTitle);
@@ -35,14 +39,21 @@ export async function searchOpenAlex(topicTitle: string) {
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: env.OPENALEX_API_KEY ? { Authorization: `Bearer ${env.OPENALEX_API_KEY}` } : undefined,
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+      headers: env.OPENALEX_API_KEY
+        ? { Authorization: `Bearer ${env.OPENALEX_API_KEY}` }
+        : undefined,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
     });
   } catch {
     throw unavailable();
   }
   if (response.status === 429) {
-    throw new ResourceError("QUOTA_EXCEEDED", "OpenAlex’s search limit has been reached. Try again later.");
+    throw new ResourceError(
+      "QUOTA_EXCEEDED",
+      "OpenAlex’s search limit has been reached. Try again later.",
+    );
   }
   if (!response.ok) throw unavailable();
 
@@ -50,7 +61,10 @@ export async function searchOpenAlex(topicTitle: string) {
   const parsed = responseSchema.safeParse(body);
   if (!parsed.success) throw unavailable();
 
-  const papers = new Map<string, { id: string; title: string; year: number | null; url: string; reason: string }>();
+  const papers = new Map<
+    string,
+    { id: string; title: string; year: number | null; url: string; reason: string }
+  >();
   const seenUrls = new Set<string>();
   let validResults = 0;
   for (const item of parsed.data.results) {
@@ -58,7 +72,12 @@ export async function searchOpenAlex(topicTitle: string) {
     if (!result.success) continue;
     validResults++;
     const work = result.data;
-    if (!work.title || !work.open_access.is_oa || (work.type !== "article" && work.type !== "review")) continue;
+    if (
+      !work.title ||
+      !work.open_access.is_oa ||
+      (work.type !== "article" && work.type !== "review")
+    )
+      continue;
     const link = readUrlSchema.safeParse(work.open_access.oa_url);
     if (!link.success || papers.has(work.id) || seenUrls.has(link.data)) continue;
     const titleMatch = match(work.title);

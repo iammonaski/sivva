@@ -17,20 +17,12 @@ export const studyGuides = pgTable(
       .notNull()
       .references(() => materials.id, { onDelete: "cascade" }),
     overview: text("overview").notNull(),
-    keyConcepts: jsonb("key_concepts")
-      .$type<KeyConcept[]>()
-      .notNull()
-      .default([]),
-    keyTerms: jsonb("key_terms")
-      .$type<string[]>()
-      .notNull()
-      .default([]),
+    keyConcepts: jsonb("key_concepts").$type<KeyConcept[]>().notNull().default([]),
+    keyTerms: jsonb("key_terms").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [
-    index("study_guides_material_id_idx").on(table.materialId),
-  ]
+  (table) => [index("study_guides_material_id_idx").on(table.materialId)],
 );
 
 export const studyGuidesRelations = relations(studyGuides, ({ one }) => ({

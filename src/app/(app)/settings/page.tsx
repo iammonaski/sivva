@@ -32,9 +32,7 @@ export default function SettingsPage() {
       </p>
 
       <Card className="block p-6">
-        <h2 className="text-base font-medium text-foreground">
-          Profile Information
-        </h2>
+        <h2 className="text-base font-medium text-foreground">Profile Information</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Your account details registered with Sivva
         </p>
@@ -48,7 +46,7 @@ export default function SettingsPage() {
           ) : session?.user ? (
             <>
               <div className="flex items-center gap-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-primary font-medium text-lg">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-lg font-medium text-primary">
                   {session.user.name ? (
                     session.user.name.charAt(0).toUpperCase()
                   ) : (
@@ -56,19 +54,15 @@ export default function SettingsPage() {
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-foreground">
-                    {session.user.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {session.user.email}
-                  </p>
+                  <p className="text-sm font-medium text-foreground">{session.user.name}</p>
+                  <p className="text-xs text-muted-foreground">{session.user.email}</p>
                 </div>
               </div>
 
               <div className="border-t border-border pt-4">
                 <Button
                   variant="outline"
-                  className="text-destructive hover:bg-destructive/10 gap-2"
+                  className="gap-2 text-destructive hover:bg-destructive/10"
                   onClick={handleSignOut}
                 >
                   <SignOut size={16} />
@@ -77,9 +71,7 @@ export default function SettingsPage() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              Not currently signed in.
-            </p>
+            <p className="text-sm text-muted-foreground">Not currently signed in.</p>
           )}
         </div>
       </Card>

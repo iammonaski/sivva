@@ -15,38 +15,51 @@ const uploadResultSchema = z.object({ public_id: z.string().min(1) });
 export async function uploadOriginal({ buffer, storageId }: { buffer: Buffer; storageId: string }) {
   try {
     return await new Promise<{ storageId: string }>((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream({
-        public_id: storageId,
-        // Dynamic folders organize the Media Library independently of public IDs.
-        asset_folder: "sivva/materials",
-        use_asset_folder_as_public_id_prefix: false,
-        resource_type: "raw",
-        type: "authenticated",
-        overwrite: false,
-        timeout: 60_000,
-      }, (error, result) => {
-        if (error) return reject(error);
-        const parsed = uploadResultSchema.safeParse(result);
-        if (!parsed.success) return reject(parsed.error);
-        resolve({ storageId: parsed.data.public_id });
-      });
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          public_id: storageId,
+          // Dynamic folders organize the Media Library independently of public IDs.
+          asset_folder: "sivva/materials",
+          use_asset_folder_as_public_id_prefix: false,
+          resource_type: "raw",
+          type: "authenticated",
+          overwrite: false,
+          timeout: 60_000,
+        },
+        (error, result) => {
+          if (error) return reject(error);
+          const parsed = uploadResultSchema.safeParse(result);
+          if (!parsed.success) return reject(parsed.error);
+          resolve({ storageId: parsed.data.public_id });
+        },
+      );
       stream.on("error", reject);
       stream.end(buffer);
     });
   } catch (cause) {
-    throw new MaterialError("STORAGE_ERROR", "The document could not be stored. Please try again.", { cause });
+    throw new MaterialError(
+      "STORAGE_ERROR",
+      "The document could not be stored. Please try again.",
+      { cause },
+    );
   }
 }
 
 export async function deleteOriginal(storageId: string) {
   try {
     const result: unknown = await cloudinary.uploader.destroy(storageId, {
-      resource_type: "raw", type: "authenticated", invalidate: true,
+      resource_type: "raw",
+      type: "authenticated",
+      invalidate: true,
     });
     const parsed = z.object({ result: z.enum(["ok", "not found"]) }).safeParse(result);
     if (!parsed.success) throw new Error("Unexpected storage deletion result.");
   } catch (cause) {
-    throw new MaterialError("STORAGE_ERROR", "The document could not be deleted. Please try again.", { cause });
+    throw new MaterialError(
+      "STORAGE_ERROR",
+      "The document could not be deleted. Please try again.",
+      { cause },
+    );
   }
 }
 

@@ -54,16 +54,16 @@ If the material does not support an answer, the final message has `grounding: "u
 
 Before streaming starts, failures return JSON `{ "error": "safe message", "code": "..." }` and an appropriate status:
 
-| Status | Meaning |
-|---|---|
-| 400 | Invalid ID, question, JSON, or oversized request |
-| 401 | No authenticated session |
-| 403 | Wrong/missing Origin |
-| 404 | Missing or foreign material/conversation |
-| 409 | Material not ready, conversation full, or stale concurrent history |
-| 408 | Cancelled request |
-| 502 | Gemini connection, timeout, blocked/incomplete output, or invalid citations |
-| 500 | Persistence/unexpected failure |
+| Status | Meaning                                                                     |
+| ------ | --------------------------------------------------------------------------- |
+| 400    | Invalid ID, question, JSON, or oversized request                            |
+| 401    | No authenticated session                                                    |
+| 403    | Wrong/missing Origin                                                        |
+| 404    | Missing or foreign material/conversation                                    |
+| 409    | Material not ready, conversation full, or stale concurrent history          |
+| 408    | Cancelled request                                                           |
+| 502    | Gemini connection, timeout, blocked/incomplete output, or invalid citations |
+| 500    | Persistence/unexpected failure                                              |
 
 Session/origin rejection responses contain the error message without a code. Once streaming begins, HTTP status cannot change. Instead:
 

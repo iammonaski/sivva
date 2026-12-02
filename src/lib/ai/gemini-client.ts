@@ -5,7 +5,9 @@ import { env } from "@/lib/env";
 const MAX_RESPONSE_BYTES = 1_000_000;
 
 export class GeminiResponseTooLargeError extends Error {
-  constructor() { super("Provider response budget exceeded"); }
+  constructor() {
+    super("Provider response budget exceeded");
+  }
 }
 
 // Keep HTTP safeguards at the SDK's supported fetch hook; the SDK owns all
@@ -24,14 +26,20 @@ export const geminiClient = new GoogleGenAI({
       }
       if (!response.body) return response;
       let bytes = 0;
-      const body = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, controller) {
-          bytes += chunk.byteLength;
-          if (bytes > MAX_RESPONSE_BYTES) throw new GeminiResponseTooLargeError();
-          controller.enqueue(chunk);
-        },
-      }));
-      return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+      const body = response.body.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength;
+            if (bytes > MAX_RESPONSE_BYTES) throw new GeminiResponseTooLargeError();
+            controller.enqueue(chunk);
+          },
+        }),
+      );
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
     },
   },
 });

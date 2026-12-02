@@ -872,17 +872,15 @@ describe("grounded tutor retrieval and persistence", () => {
       .from(documents)
       .where(eq(documents.materialId, input.materialId));
     await db.delete(chunks).where(eq(chunks.materialId, input.materialId));
-    await db
-      .insert(chunks)
-      .values(
-        Array.from({ length: 10 }, (_, chunkIndex) => ({
-          documentId: document.id,
-          materialId: input.materialId,
-          content: "photosynthesis ".repeat(210),
-          chunkIndex,
-          pageNumber: chunkIndex + 1,
-        })),
-      );
+    await db.insert(chunks).values(
+      Array.from({ length: 10 }, (_, chunkIndex) => ({
+        documentId: document.id,
+        materialId: input.materialId,
+        content: "photosynthesis ".repeat(210),
+        chunkIndex,
+        pageNumber: chunkIndex + 1,
+      })),
+    );
     const rows = await retrieveSources({ ...input, question: "photosynthesis" });
     expect(rows.length).toBeLessThanOrEqual(6);
     expect(rows.reduce((sum, row) => sum + row.content.length, 0)).toBeLessThanOrEqual(

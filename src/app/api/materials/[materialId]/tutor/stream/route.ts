@@ -9,7 +9,10 @@ import type { TutorEvent } from "@/features/tutor/schemas/tutor";
 
 export const maxDuration = 180;
 
-export async function POST(request: Request, { params }: { params: Promise<{ materialId: string }> }) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ materialId: string }> },
+) {
   const cancellation = new AbortController();
   let readerCancelled = false;
   const abort = () => cancellation.abort();
@@ -19,7 +22,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ mat
   try {
     if (request.headers.get("origin") !== new URL(env.BETTER_AUTH_URL).origin) {
       cleanup();
-      return Response.json({ error: "Ask questions from this application's workspace." }, { status: 403 });
+      return Response.json(
+        { error: "Ask questions from this application's workspace." },
+        { status: 403 },
+      );
     }
     const { session } = await createTRPCContext();
     if (!session?.user) {
@@ -29,17 +35,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ mat
     const parsedId = z.uuid().safeParse((await params).materialId);
     if (!parsedId.success) throw new TutorError("INVALID_INPUT", "Invalid material ID.");
     const input = await readTutorRequest(request);
-    const iterator = await prepareTutorTurn({ ...input, materialId: parsedId.data, userId: session.user.id, signal: cancellation.signal });
+    const iterator = await prepareTutorTurn({
+      ...input,
+      materialId: parsedId.data,
+      userId: session.user.id,
+      signal: cancellation.signal,
+    });
     const encoder = new TextEncoder();
-    const encode = (event: TutorEvent) => encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    const encode = (event: TutorEvent) =>
+      encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
         try {
           const { value, done } = await iterator.next();
-          if (readerCancelled) { cleanup(); return; }
-          if (cancellation.signal.aborted) throw new TutorError("CANCELLED", "The tutor request was cancelled.");
-          if (done) { cleanup(); controller.close(); }
-          else controller.enqueue(encode(value));
+          if (readerCancelled) {
+            cleanup();
+            return;
+          }
+          if (cancellation.signal.aborted)
+            throw new TutorError("CANCELLED", "The tutor request was cancelled.");
+          if (done) {
+            cleanup();
+            controller.close();
+          } else controller.enqueue(encode(value));
         } catch (error) {
           cleanup();
           if (readerCancelled) return;
@@ -55,9 +73,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ mat
         await iterator.return(undefined);
       },
     });
-    return new Response(stream, { headers: {
-      "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "private, no-store, no-transform", "X-Accel-Buffering": "no",
-    } });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "private, no-store, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
   } catch (error) {
     cancellation.abort();
     cleanup();

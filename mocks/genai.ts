@@ -1,21 +1,34 @@
 import { vi } from "vitest";
-import type { GenerateContentParameters, GenerateContentResponse, GoogleGenAIOptions } from "@google/genai";
+import type {
+  GenerateContentParameters,
+  GenerateContentResponse,
+  GoogleGenAIOptions,
+} from "@google/genai";
 
 const genai = vi.hoisted(() => ({
   configure: vi.fn<(options: GoogleGenAIOptions) => void>(),
   models: {
-    generateContent: vi.fn<(params: GenerateContentParameters) => Promise<GenerateContentResponse>>(),
-    generateContentStream: vi.fn<(params: GenerateContentParameters) => Promise<AsyncGenerator<GenerateContentResponse>>>(),
+    generateContent:
+      vi.fn<(params: GenerateContentParameters) => Promise<GenerateContentResponse>>(),
+    generateContentStream:
+      vi.fn<
+        (params: GenerateContentParameters) => Promise<AsyncGenerator<GenerateContentResponse>>
+      >(),
   },
 }));
 export { genai };
 
 vi.mock("@google/genai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@google/genai")>();
-  return { ...actual, GoogleGenAI: class {
-    models = genai.models;
-    constructor(options: GoogleGenAIOptions) { genai.configure(options); }
-  } };
+  return {
+    ...actual,
+    GoogleGenAI: class {
+      models = genai.models;
+      constructor(options: GoogleGenAIOptions) {
+        genai.configure(options);
+      }
+    },
+  };
 });
 
 export function resetGenai() {

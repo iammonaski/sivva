@@ -9,10 +9,18 @@ If the sources do not support the answer, explicitly say the uploaded material d
 For a supported answer, set grounding to source-grounded, cite each factual explanation inline as [S1], [S2], etc., and return exactly the sourceIds used. Use only supplied source IDs. Do not invent page numbers in the answer; the app supplies genuine citation metadata.
 Return the specified JSON object, with answer as the FIRST property, then sourceIds and grounding. The answer should be concise, clear, and helpful.`;
 
-export function buildTutorPrompt({ question, history, sources }: {
-  question: string; history: ConversationMessage[]; sources: RetrievedSource[];
+export function buildTutorPrompt({
+  question,
+  history,
+  sources,
+}: {
+  question: string;
+  history: ConversationMessage[];
+  sources: RetrievedSource[];
 }) {
-  return JSON.stringify({ question, history: history.map(({ role, content }) => ({ role, content })),
+  return JSON.stringify({
+    question,
+    history: history.map(({ role, content }) => ({ role, content })),
     sources: sources.map((source, index) => ({ sourceId: `S${index + 1}`, ...source })),
   });
 }

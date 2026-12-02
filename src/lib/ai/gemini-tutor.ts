@@ -2,7 +2,12 @@ import "server-only";
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { TutorError } from "@/features/tutor/tutor-error";
-import { MAX_ANSWER_CHARACTERS, tutorAnswerSchema, type TutorAnswer, type RetrievedSource } from "@/features/tutor/schemas/tutor";
+import {
+  MAX_ANSWER_CHARACTERS,
+  tutorAnswerSchema,
+  type TutorAnswer,
+  type RetrievedSource,
+} from "@/features/tutor/schemas/tutor";
 import type { ConversationMessage } from "@/lib/db/schema/conversations";
 import { buildTutorPrompt, TUTOR_SYSTEM_PROMPT } from "./prompts/tutor";
 import { geminiClient, GeminiResponseTooLargeError } from "./gemini-client";
@@ -24,28 +29,46 @@ export function readAnswerPrefix(json: string): string {
         if (i + 6 > json.length) break;
         encoded += json.slice(i, i + 6);
         i += 5;
-      } else { encoded += json.slice(i, i + 2); i++; }
-    } else { encoded += char; }
+      } else {
+        encoded += json.slice(i, i + 2);
+        i++;
+      }
+    } else {
+      encoded += char;
+    }
   }
   const decoded: string = JSON.parse(`"${encoded}"`);
   const last = decoded.charCodeAt(decoded.length - 1);
   return last >= 0xd800 && last <= 0xdbff ? decoded.slice(0, -1) : decoded;
 }
 
-export type GeminiTutorEvent = { type: "delta"; text: string } | { type: "answer"; answer: TutorAnswer };
+export type GeminiTutorEvent =
+  { type: "delta"; text: string } | { type: "answer"; answer: TutorAnswer };
 
-export async function* streamTutorAnswer({ question, history, sources, signal }: {
-  question: string; history: ConversationMessage[]; sources: RetrievedSource[]; signal: AbortSignal;
+export async function* streamTutorAnswer({
+  question,
+  history,
+  sources,
+  signal,
+}: {
+  question: string;
+  history: ConversationMessage[];
+  sources: RetrievedSource[];
+  signal: AbortSignal;
 }): AsyncGenerator<GeminiTutorEvent> {
   const streamController = new AbortController();
   const timeoutSignal = AbortSignal.timeout(TUTOR_TIMEOUT_MS);
   const combinedSignal = AbortSignal.any([signal, timeoutSignal, streamController.signal]);
-  let json = "", emitted = "", stopped = false;
+  let json = "",
+    emitted = "",
+    stopped = false;
   try {
     combinedSignal.throwIfAborted();
     const stream = await geminiClient.models.generateContentStream({
       model: env.GEMINI_MODEL,
-      contents: [{ role: "user", parts: [{ text: buildTutorPrompt({ question, history, sources }) }] }],
+      contents: [
+        { role: "user", parts: [{ text: buildTutorPrompt({ question, history, sources }) }] },
+      ],
       config: {
         systemInstruction: TUTOR_SYSTEM_PROMPT,
         responseMimeType: "application/json",
@@ -59,12 +82,19 @@ export async function* streamTutorAnswer({ question, history, sources, signal }:
       combinedSignal.throwIfAborted();
       try {
         if (response.promptFeedback?.blockReason) throw new Error("Blocked output");
-        const candidate = response.candidates?.find((item) => item.index === undefined || item.index === 0);
+        const candidate = response.candidates?.find(
+          (item) => item.index === undefined || item.index === 0,
+        );
         if (!candidate) continue;
-        json += candidate.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? "").join("") ?? "";
+        json +=
+          candidate.content?.parts
+            ?.filter((part) => !part.thought)
+            .map((part) => part.text ?? "")
+            .join("") ?? "";
         if (json.length > MAX_ANSWER_CHARACTERS * 8) throw new Error("Output budget exceeded");
         const prefix = readAnswerPrefix(json);
-        if (prefix.length > MAX_ANSWER_CHARACTERS || !prefix.startsWith(emitted)) throw new Error("Invalid answer prefix");
+        if (prefix.length > MAX_ANSWER_CHARACTERS || !prefix.startsWith(emitted))
+          throw new Error("Invalid answer prefix");
         if (prefix.length > emitted.length) {
           yield { type: "delta", text: prefix.slice(emitted.length) };
           emitted = prefix;
@@ -78,7 +108,11 @@ export async function* streamTutorAnswer({ question, history, sources, signal }:
           break;
         }
       } catch (cause) {
-        throw new TutorError("INVALID_OUTPUT", "The tutor response was interrupted or invalid. Please try again.", { cause });
+        throw new TutorError(
+          "INVALID_OUTPUT",
+          "The tutor response was interrupted or invalid. Please try again.",
+          { cause },
+        );
       }
     }
     // The internal controller is aborted at STOP; only caller/timeout aborts fail.
@@ -86,7 +120,10 @@ export async function* streamTutorAnswer({ question, history, sources, signal }:
     timeoutSignal.throwIfAborted();
     if (!stopped) {
       combinedSignal.throwIfAborted();
-      throw new TutorError("INVALID_OUTPUT", "The tutor response was interrupted or invalid. Please try again.");
+      throw new TutorError(
+        "INVALID_OUTPUT",
+        "The tutor response was interrupted or invalid. Please try again.",
+      );
     }
     try {
       const answer = tutorAnswerSchema.parse(JSON.parse(json));
@@ -95,14 +132,26 @@ export async function* streamTutorAnswer({ question, history, sources, signal }:
       if (!emitted) yield { type: "delta", text: answer.answer };
       yield { type: "answer", answer };
     } catch (cause) {
-      throw new TutorError("INVALID_OUTPUT", "The tutor response was interrupted or invalid. Please try again.", { cause });
+      throw new TutorError(
+        "INVALID_OUTPUT",
+        "The tutor response was interrupted or invalid. Please try again.",
+        { cause },
+      );
     }
   } catch (cause) {
-    if (signal.aborted) throw new TutorError("CANCELLED", "The tutor response was cancelled.", { cause });
-    if (timeoutSignal.aborted) throw new TutorError("PROVIDER_ERROR", "The tutor response timed out. Please try again.", { cause });
+    if (signal.aborted)
+      throw new TutorError("CANCELLED", "The tutor response was cancelled.", { cause });
+    if (timeoutSignal.aborted)
+      throw new TutorError("PROVIDER_ERROR", "The tutor response timed out. Please try again.", {
+        cause,
+      });
     if (cause instanceof TutorError) throw cause;
     const code = cause instanceof GeminiResponseTooLargeError ? "INVALID_OUTPUT" : "PROVIDER_ERROR";
-    throw new TutorError(code, "The tutor could not connect or was interrupted. Please try again.", { cause });
+    throw new TutorError(
+      code,
+      "The tutor could not connect or was interrupted. Please try again.",
+      { cause },
+    );
   } finally {
     streamController.abort();
   }

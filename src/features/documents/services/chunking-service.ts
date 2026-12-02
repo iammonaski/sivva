@@ -1,17 +1,24 @@
 import { z } from "zod";
 import type { DocumentChunk, DocumentSection } from "../types";
 
-const optionsSchema = z.object({
-  maxTokens: z.number().int().min(1).max(1000).default(750),
-  overlapTokens: z.number().int().min(0).default(100),
-}).refine(({ maxTokens, overlapTokens }) => overlapTokens < maxTokens, {
-  message: "Overlap must be smaller than the chunk size.",
-});
+const optionsSchema = z
+  .object({
+    maxTokens: z.number().int().min(1).max(1000).default(750),
+    overlapTokens: z.number().int().min(0).default(100),
+  })
+  .refine(({ maxTokens, overlapTokens }) => overlapTokens < maxTokens, {
+    message: "Overlap must be smaller than the chunk size.",
+  });
 
 export function normalizeText(text: string) {
-  return text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/\0/g, "")
-    .replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n").trim();
+  return text
+    .normalize("NFC")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\0/g, "")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 export function chunkDocument({

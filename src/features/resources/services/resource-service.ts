@@ -9,12 +9,19 @@ import { searchOpenAlex } from "./openalex";
 type OwnedTopic = { materialId: string; topicId: string; userId: string };
 
 async function getOwnedTopicTitle({ materialId, topicId, userId }: OwnedTopic) {
-  const [topic] = await db.select({ title: topics.title }).from(topics)
+  const [topic] = await db
+    .select({ title: topics.title })
+    .from(topics)
     .innerJoin(materials, eq(topics.materialId, materials.id))
-    .where(and(
-      eq(topics.id, topicId), eq(materials.id, materialId),
-      eq(materials.userId, userId), eq(materials.status, "ready"),
-    )).limit(1);
+    .where(
+      and(
+        eq(topics.id, topicId),
+        eq(materials.id, materialId),
+        eq(materials.userId, userId),
+        eq(materials.status, "ready"),
+      ),
+    )
+    .limit(1);
   if (!topic) throw new ResourceError("NOT_FOUND", "Topic not found or access denied.");
 
   return topic.title;

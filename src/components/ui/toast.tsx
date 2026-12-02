@@ -17,18 +17,14 @@ type ToastContent = {
   tone: ToastTone;
 };
 
-const tones: Record<
-  ToastTone,
-  { surface: string; title: string; description: string }
-> = {
+const tones: Record<ToastTone, { surface: string; title: string; description: string }> = {
   success: {
     surface: "border-success/25 bg-accent",
     title: "text-accent-foreground",
     description: "text-accent-foreground/75",
   },
   error: {
-    surface:
-      "border-destructive/25 bg-[color-mix(in_srgb,var(--destructive)_8%,var(--surface))]",
+    surface: "border-destructive/25 bg-[color-mix(in_srgb,var(--destructive)_8%,var(--surface))]",
     title: "text-foreground",
     description: "text-muted-foreground",
   },
@@ -49,13 +45,9 @@ function ToastCard({ message, description, tone }: ToastContent) {
         palette.surface,
       )}
     >
-      <p className={cn("text-sm leading-5 font-medium", palette.title)}>
-        {message}
-      </p>
+      <p className={cn("text-sm leading-5 font-medium", palette.title)}>{message}</p>
       {description ? (
-        <p className={cn("text-sm leading-5", palette.description)}>
-          {description}
-        </p>
+        <p className={cn("text-sm leading-5", palette.description)}>{description}</p>
       ) : null}
     </div>
   );
@@ -65,9 +57,7 @@ function show(message: string, options: ToastOptions = {}) {
   const { description, tone = "info", duration } = options;
 
   return sonnerToast.custom(
-    () => (
-      <ToastCard message={message} description={description} tone={tone} />
-    ),
+    () => <ToastCard message={message} description={description} tone={tone} />,
     { duration },
   );
 }

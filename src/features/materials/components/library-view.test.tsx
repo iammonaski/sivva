@@ -43,9 +43,7 @@ describe("library components", () => {
   });
 
   it("renders grid card with details, badge, and links", () => {
-    const html = renderToStaticMarkup(
-      <MaterialGridCard material={sampleMaterial} />,
-    );
+    const html = renderToStaticMarkup(<MaterialGridCard material={sampleMaterial} />);
     expect(html).toContain("Cellular Respiration and Photosynthesis");
     expect(html).toContain("biology-lecture-4.pdf");
     expect(html).toContain("2.5 MB");
@@ -57,9 +55,7 @@ describe("library components", () => {
   });
 
   it("renders list row with proper links and layout", () => {
-    const html = renderToStaticMarkup(
-      <MaterialListRow material={sampleMaterial} />,
-    );
+    const html = renderToStaticMarkup(<MaterialListRow material={sampleMaterial} />);
     expect(html).toContain("Cellular Respiration and Photosynthesis");
     expect(html).toContain("biology-lecture-4.pdf");
     expect(html).toContain("PDF");
@@ -103,11 +99,7 @@ describe("library components", () => {
 
   it("renders no matches state when search returns nothing", () => {
     const html = renderToStaticMarkup(
-      <LibraryNoMatches
-        search="quantum"
-        statusFilter="ready"
-        onReset={() => {}}
-      />,
+      <LibraryNoMatches search="quantum" statusFilter="ready" onReset={() => {}} />,
     );
     expect(html).toContain("No matching lecture notes");
     expect(html).toContain("quantum");

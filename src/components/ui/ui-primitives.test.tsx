@@ -9,9 +9,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 
 describe("shared shadcn primitives", () => {
   it("composes a link without nesting a button", () => {
-    const html = renderToStaticMarkup(createElement(Button, { asChild: true },
-      createElement("a", { href: "/library" }, "Open library"),
-    ));
+    const html = renderToStaticMarkup(
+      createElement(
+        Button,
+        { asChild: true },
+        createElement("a", { href: "/library" }, "Open library"),
+      ),
+    );
     expect(html).toContain('<a href="/library"');
     expect(html).toContain('data-slot="button"');
     expect(html).not.toContain("<button");
@@ -25,9 +29,14 @@ describe("shared shadcn primitives", () => {
   });
 
   it("preserves input attributes and the surface token", () => {
-    const html = renderToStaticMarkup(createElement(Input, {
-      id: "email", type: "email", required: true, "aria-invalid": true,
-    }));
+    const html = renderToStaticMarkup(
+      createElement(Input, {
+        id: "email",
+        type: "email",
+        required: true,
+        "aria-invalid": true,
+      }),
+    );
     expect(html).toContain('type="email"');
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain("bg-surface");
@@ -41,13 +50,19 @@ describe("shared shadcn primitives", () => {
   });
 
   it("connects Radix tab triggers to the active study panel", () => {
-    const html = renderToStaticMarkup(createElement(Tabs, { value: "overview" },
-      createElement(TabsList, { "aria-label": "Study workspace" },
-        createElement(TabsTrigger, { value: "overview" }, "Overview"),
-        createElement(TabsTrigger, { value: "topics" }, "Topics"),
+    const html = renderToStaticMarkup(
+      createElement(
+        Tabs,
+        { value: "overview" },
+        createElement(
+          TabsList,
+          { "aria-label": "Study workspace" },
+          createElement(TabsTrigger, { value: "overview" }, "Overview"),
+          createElement(TabsTrigger, { value: "topics" }, "Topics"),
+        ),
+        createElement(TabsContent, { value: "overview" }, "Document overview"),
       ),
-      createElement(TabsContent, { value: "overview" }, "Document overview"),
-    ));
+    );
     expect(html).toContain('role="tablist"');
     expect(html).toContain('aria-label="Study workspace"');
     expect(html).toContain('aria-selected="true"');

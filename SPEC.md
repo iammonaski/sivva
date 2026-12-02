@@ -10,9 +10,11 @@
 Sivva is a study app that lets students upload lecture notes, PDFs, slides, and documents, understand the material, and discover useful learning resources connected to what they are studying — such as YouTube lessons, tutorials, articles, books, and academic references.
 
 ### Core idea
+
 Turn course materials into a helpful study workspace: understand the uploaded content, explore its topics, find trustworthy material to learn more, and practice.
 
 ### Who it is for
+
 Initially, the developer and fellow coursemates. Scope, cost, and maintenance must stay reasonable.
 
 ---
@@ -36,20 +38,20 @@ Initially, the developer and fellow coursemates. Scope, cost, and maintenance mu
 Upload material → Analyze it → Study it → Discover more → Ask questions → Practice
 ```
 
-| Step | Description |
-|---|---|
-| **Upload material** | Upload a PDF, DOCX, slides, or paste text |
-| **Analyze it** | Extract content, identify sections and topics, generate a structured overview |
-| **Study it** | Read concise notes, explanations, definitions, and key concepts |
-| **Discover more** | Browse related videos, articles, books, and references grouped by topic |
-| **Ask questions** | Ask an AI tutor questions grounded in the uploaded material |
-| **Practice** | Generate quizzes and flashcards to test understanding *(later phase)* |
+| Step                | Description                                                                   |
+| ------------------- | ----------------------------------------------------------------------------- |
+| **Upload material** | Upload a PDF, DOCX, slides, or paste text                                     |
+| **Analyze it**      | Extract content, identify sections and topics, generate a structured overview |
+| **Study it**        | Read concise notes, explanations, definitions, and key concepts               |
+| **Discover more**   | Browse related videos, articles, books, and references grouped by topic       |
+| **Ask questions**   | Ask an AI tutor questions grounded in the uploaded material                   |
+| **Practice**        | Generate quizzes and flashcards to test understanding _(later phase)_         |
 
 ---
 
 ## 4. Phased Development
 
-### Phase 1 — Upload & Understand *(current milestone)*
+### Phase 1 — Upload & Understand _(current milestone)_
 
 **Goal:** Make the upload and document understanding experience work end-to-end.
 
@@ -65,7 +67,7 @@ Upload material → Analyze it → Study it → Discover more → Ask questions 
 
 ---
 
-### Phase 2 — Related Resources *(the distinctive feature)*
+### Phase 2 — Related Resources _(the distinctive feature)_
 
 **Goal:** Connect each extracted topic to learning resources outside the uploaded notes.
 
@@ -95,7 +97,7 @@ Upload material → Analyze it → Study it → Discover more → Ask questions 
 
 ---
 
-### Phase 4 — Guided Learning *(only if earlier phases prove useful)*
+### Phase 4 — Guided Learning _(only if earlier phases prove useful)_
 
 **Goal:** Help students figure out what to learn before, during, and after a lecture topic.
 
@@ -108,7 +110,7 @@ Upload material → Analyze it → Study it → Discover more → Ask questions 
 
 ---
 
-### Phase 5 — Nice-to-haves *(driven by feedback only)*
+### Phase 5 — Nice-to-haves _(driven by feedback only)_
 
 **Goal:** Add convenience features only when users actually ask for them.
 
@@ -124,20 +126,20 @@ Upload material → Analyze it → Study it → Discover more → Ask questions 
 
 ## 5. Tech Stack
 
-| Layer | Choice | Purpose |
-|---|---|---|
-| App / frontend / server | Next.js App Router + TypeScript | One full-stack application: UI, server rendering, and server-side code |
-| UI & styling | Tailwind CSS + shadcn/ui | Reusable, accessible components and consistent styling |
-| API / client-server | tRPC + TanStack React Query | Typed queries and mutations; caching, loading, and invalidation |
-| Authentication | Better Auth | Authentication, sessions, and user identity — integrated with PostgreSQL/Drizzle |
-| Database | PostgreSQL + Drizzle ORM | Relational data, constraints, migrations, and typed queries |
-| File storage | Cloudinary (private/access-controlled) | Store uploaded source files; database stores metadata and storage IDs |
-| AI | Gemini API | Document analysis, summaries, topic extraction, and grounded Q&A |
-| Retrieval | PostgreSQL; pgvector when needed | Retrieve document chunks with source/page metadata |
-| Validation | Zod | Validate request inputs and structured AI outputs |
-| Deployment | Vercel + Neon + Cloudinary | Managed hosting and services; avoid maintaining servers |
-| Testing | Vitest + Playwright | Unit tests for core services; e2e for key flows |
-| Package manager | bun | Fast installs and script execution |
+| Layer                   | Choice                                 | Purpose                                                                          |
+| ----------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| App / frontend / server | Next.js App Router + TypeScript        | One full-stack application: UI, server rendering, and server-side code           |
+| UI & styling            | Tailwind CSS + shadcn/ui               | Reusable, accessible components and consistent styling                           |
+| API / client-server     | tRPC + TanStack React Query            | Typed queries and mutations; caching, loading, and invalidation                  |
+| Authentication          | Better Auth                            | Authentication, sessions, and user identity — integrated with PostgreSQL/Drizzle |
+| Database                | PostgreSQL + Drizzle ORM               | Relational data, constraints, migrations, and typed queries                      |
+| File storage            | Cloudinary (private/access-controlled) | Store uploaded source files; database stores metadata and storage IDs            |
+| AI                      | Gemini API                             | Document analysis, summaries, topic extraction, and grounded Q&A                 |
+| Retrieval               | PostgreSQL; pgvector when needed       | Retrieve document chunks with source/page metadata                               |
+| Validation              | Zod                                    | Validate request inputs and structured AI outputs                                |
+| Deployment              | Vercel + Neon + Cloudinary             | Managed hosting and services; avoid maintaining servers                          |
+| Testing                 | Vitest + Playwright                    | Unit tests for core services; e2e for key flows                                  |
+| Package manager         | bun                                    | Fast installs and script execution                                               |
 
 ---
 
@@ -147,13 +149,13 @@ Build as a **single Next.js application with modular features** — not a monore
 
 ### Layers
 
-| Layer | Description |
-|---|---|
-| **UI** | App Router pages/layouts, React components, client interactions, presentation state |
-| **Transport/API** | tRPC routers and procedures: define typed inputs, invoke services, return results. No business logic here. Use Route Handlers for uploads and streaming. |
-| **Application/business logic** | Feature services own workflows, rules, orchestration, and use-case logic. Callable independently of the transport layer. |
-| **Data access** | Drizzle queries and transactions. Schema definitions and migrations. No query logic in UI or routers. |
-| **Infrastructure/integrations** | Gemini client, Cloudinary client, document extractors, other external adapters. |
+| Layer                           | Description                                                                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UI**                          | App Router pages/layouts, React components, client interactions, presentation state                                                                      |
+| **Transport/API**               | tRPC routers and procedures: define typed inputs, invoke services, return results. No business logic here. Use Route Handlers for uploads and streaming. |
+| **Application/business logic**  | Feature services own workflows, rules, orchestration, and use-case logic. Callable independently of the transport layer.                                 |
+| **Data access**                 | Drizzle queries and transactions. Schema definitions and migrations. No query logic in UI or routers.                                                    |
+| **Infrastructure/integrations** | Gemini client, Cloudinary client, document extractors, other external adapters.                                                                          |
 
 ### Request flow
 
@@ -193,17 +195,17 @@ UI
 
 ## 7. Feature Modules
 
-| Module | Responsibilities |
-|---|---|
-| `auth` | Authentication, session/context helpers, user identity and access checks (Better Auth) |
-| `materials` | Upload workflow, material metadata, status, ownership, listing, deletion |
-| `documents` | Extraction, sections/pages, normalisation, chunking |
-| `analysis` | Overview, summaries, key concepts, topics, glossary, validated AI outputs |
-| `tutor` | Conversation workflow, retrieval, grounded responses, source citations |
-| `dashboard` | Dashboard queries and UI composition |
-| `resources` *(Phase 2)* | External resource discovery, provider adapters, relevance filtering, display |
-| `practice` *(Phase 3)* | Quizzes, flashcards, attempts, feedback |
-| `shared/lib` | Infrastructure clients, common schemas, types, constants, utilities |
+| Module                  | Responsibilities                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `auth`                  | Authentication, session/context helpers, user identity and access checks (Better Auth) |
+| `materials`             | Upload workflow, material metadata, status, ownership, listing, deletion               |
+| `documents`             | Extraction, sections/pages, normalisation, chunking                                    |
+| `analysis`              | Overview, summaries, key concepts, topics, glossary, validated AI outputs              |
+| `tutor`                 | Conversation workflow, retrieval, grounded responses, source citations                 |
+| `dashboard`             | Dashboard queries and UI composition                                                   |
+| `resources` _(Phase 2)_ | External resource discovery, provider adapters, relevance filtering, display           |
+| `practice` _(Phase 3)_  | Quizzes, flashcards, attempts, feedback                                                |
+| `shared/lib`            | Infrastructure clients, common schemas, types, constants, utilities                    |
 
 ---
 
@@ -308,96 +310,103 @@ src/
 ## 9. Database Schema (Phase 1)
 
 ### `users` — managed by Better Auth
+
 Standard Better Auth schema; do not define manually.
 
 ### `materials`
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid PK | |
-| `userId` | uuid FK → users | Owner |
-| `name` | text | Display name |
-| `fileType` | text | `pdf`, `docx` |
-| `storageId` | text | Cloudinary resource ID |
-| `storageUrl` | text | Private Cloudinary URL |
-| `status` | text | `pending`, `processing`, `extracted`, `analyzing`, `ready`, `error` |
-| `createdAt` | timestamp | |
-| `updatedAt` | timestamp | |
+
+| Column       | Type            | Notes                                                               |
+| ------------ | --------------- | ------------------------------------------------------------------- |
+| `id`         | uuid PK         |                                                                     |
+| `userId`     | uuid FK → users | Owner                                                               |
+| `name`       | text            | Display name                                                        |
+| `fileType`   | text            | `pdf`, `docx`                                                       |
+| `storageId`  | text            | Cloudinary resource ID                                              |
+| `storageUrl` | text            | Private Cloudinary URL                                              |
+| `status`     | text            | `pending`, `processing`, `extracted`, `analyzing`, `ready`, `error` |
+| `createdAt`  | timestamp       |                                                                     |
+| `updatedAt`  | timestamp       |                                                                     |
 
 ### `documents`
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid PK | |
-| `materialId` | uuid FK → materials | |
-| `pageCount` | integer | |
-| `rawText` | text | Full extracted text |
-| `createdAt` | timestamp | |
+
+| Column       | Type                | Notes               |
+| ------------ | ------------------- | ------------------- |
+| `id`         | uuid PK             |                     |
+| `materialId` | uuid FK → materials |                     |
+| `pageCount`  | integer             |                     |
+| `rawText`    | text                | Full extracted text |
+| `createdAt`  | timestamp           |                     |
 
 ### `chunks`
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid PK | |
-| `documentId` | uuid FK → documents | |
-| `content` | text | Chunk text |
-| `page` | integer | Source page |
-| `section` | text | Section heading (if available) |
-| `embedding` | vector(768) | pgvector column (add in Phase 2 if needed) |
+
+| Column       | Type                | Notes                                      |
+| ------------ | ------------------- | ------------------------------------------ |
+| `id`         | uuid PK             |                                            |
+| `documentId` | uuid FK → documents |                                            |
+| `content`    | text                | Chunk text                                 |
+| `page`       | integer             | Source page                                |
+| `section`    | text                | Section heading (if available)             |
+| `embedding`  | vector(768)         | pgvector column (add in Phase 2 if needed) |
 
 ### `topics`
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid PK | |
-| `materialId` | uuid FK → materials | |
-| `title` | text | |
-| `summary` | text | |
-| `order` | integer | Display order |
-| `createdAt` | timestamp | |
+
+| Column       | Type                | Notes         |
+| ------------ | ------------------- | ------------- |
+| `id`         | uuid PK             |               |
+| `materialId` | uuid FK → materials |               |
+| `title`      | text                |               |
+| `summary`    | text                |               |
+| `order`      | integer             | Display order |
+| `createdAt`  | timestamp           |               |
 
 ### `study_guides`
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid PK | |
-| `materialId` | uuid FK → materials | |
-| `overview` | text | |
-| `keyConcepts` | jsonb | Array of `{term, definition}` |
-| `keyTerms` | jsonb | Array of strings |
-| `createdAt` | timestamp | |
+
+| Column        | Type                | Notes                         |
+| ------------- | ------------------- | ----------------------------- |
+| `id`          | uuid PK             |                               |
+| `materialId`  | uuid FK → materials |                               |
+| `overview`    | text                |                               |
+| `keyConcepts` | jsonb               | Array of `{term, definition}` |
+| `keyTerms`    | jsonb               | Array of strings              |
+| `createdAt`   | timestamp           |                               |
 
 ### `conversations`
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid PK | |
-| `materialId` | uuid FK → materials | |
-| `userId` | uuid FK → users | |
-| `messages` | jsonb | Array of `{role, content, citations}` |
-| `createdAt` | timestamp | |
-| `updatedAt` | timestamp | |
+
+| Column       | Type                | Notes                                 |
+| ------------ | ------------------- | ------------------------------------- |
+| `id`         | uuid PK             |                                       |
+| `materialId` | uuid FK → materials |                                       |
+| `userId`     | uuid FK → users     |                                       |
+| `messages`   | jsonb               | Array of `{role, content, citations}` |
+| `createdAt`  | timestamp           |                                       |
+| `updatedAt`  | timestamp           |                                       |
 
 ---
 
 ## 10. Navigation & Pages
 
-| Route | Page | Auth required |
-|---|---|---|
-| `/` | Landing / redirect | No |
-| `/login` | Login | No |
-| `/register` | Register | No |
-| `/dashboard` | Dashboard — recent materials, stats | Yes |
-| `/library` | Library — all uploaded materials | Yes |
-| `/library/[materialId]` | Study Workspace — tabs: Overview · Topics · Study Guide · Ask | Yes |
-| `/settings` | Account settings | Yes |
+| Route                   | Page                                                          | Auth required |
+| ----------------------- | ------------------------------------------------------------- | ------------- |
+| `/`                     | Landing / redirect                                            | No            |
+| `/login`                | Login                                                         | No            |
+| `/register`             | Register                                                      | No            |
+| `/dashboard`            | Dashboard — recent materials, stats                           | Yes           |
+| `/library`              | Library — all uploaded materials                              | Yes           |
+| `/library/[materialId]` | Study Workspace — tabs: Overview · Topics · Study Guide · Ask | Yes           |
+| `/settings`             | Account settings                                              | Yes           |
 
 ---
 
 ## 11. Study Workspace — UI Tabs
 
-| Tab | Content |
-|---|---|
-| **Overview** | Document summary, page count, file info |
-| **Topics** | Outline of extracted topics with per-topic summaries |
-| **Study Guide** | Key concepts, glossary/key terms, section notes |
-| **Ask** | Chat with AI tutor, grounded in document, with citations |
+| Tab             | Content                                                  |
+| --------------- | -------------------------------------------------------- |
+| **Overview**    | Document summary, page count, file info                  |
+| **Topics**      | Outline of extracted topics with per-topic summaries     |
+| **Study Guide** | Key concepts, glossary/key terms, section notes          |
+| **Ask**         | Chat with AI tutor, grounded in document, with citations |
 
-*(Phase 2 adds a **Resources** tab per topic)*
+_(Phase 2 adds a **Resources** tab per topic)_
 
 ---
 

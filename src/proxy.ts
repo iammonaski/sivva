@@ -5,7 +5,7 @@ const PROTECTED_PREFIXES = ["/dashboard", "/library", "/settings"];
 
 function isProtectedPath(pathname: string) {
   return PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 

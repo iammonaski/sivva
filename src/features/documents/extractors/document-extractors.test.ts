@@ -20,7 +20,9 @@ describe("extractPdf", () => {
       ],
     });
     expect(buffer).toEqual(original);
-    expect(chunkDocument({ sections: extracted.sections }).map(({ pageNumber }) => pageNumber)).toEqual([1, 3]);
+    expect(
+      chunkDocument({ sections: extracted.sections }).map(({ pageNumber }) => pageNumber),
+    ).toEqual([1, 3]);
   });
 
   it("returns no invented text from an image-only PDF page", async () => {
@@ -31,8 +33,13 @@ describe("extractPdf", () => {
   });
 
   it("rejects PDFs over the page limit", async () => {
-    await expect(extractPdf(createPdf({ pages: Array.from({ length: 301 }, () => "") })))
-      .rejects.toMatchObject({ name: "MaterialError", code: "EXTRACTION_ERROR", message: expect.stringContaining("300 pages") });
+    await expect(
+      extractPdf(createPdf({ pages: Array.from({ length: 301 }, () => "") })),
+    ).rejects.toMatchObject({
+      name: "MaterialError",
+      code: "EXTRACTION_ERROR",
+      message: expect.stringContaining("300 pages"),
+    });
   });
 
   it("accepts exactly the supported page limit", async () => {
@@ -44,68 +51,121 @@ describe("extractPdf", () => {
 
 describe("extractDocx", () => {
   it("preserves heading sections and converts entities and line breaks to plain Unicode text", async () => {
-    const extracted = await extractDocx(createDocx({ paragraphs: documentFixtures.docxParagraphs }));
+    const extracted = await extractDocx(
+      createDocx({ paragraphs: documentFixtures.docxParagraphs }),
+    );
     expect(extracted).toEqual({
       pageCount: 1,
       sections: [
         { text: "Opening paragraph & context.", pageNumber: null, sectionHeading: null },
-        { text: "Energy & motion\n\nForce < mass > 0 & acceleration.\nNext line: café 漢字 😀.", pageNumber: null, sectionHeading: "Energy & motion" },
-        { text: "Worked example\n\nCompare \"quoted\" terms and apostrophe's meaning.", pageNumber: null, sectionHeading: "Worked example" },
+        {
+          text: "Energy & motion\n\nForce < mass > 0 & acceleration.\nNext line: café 漢字 😀.",
+          pageNumber: null,
+          sectionHeading: "Energy & motion",
+        },
+        {
+          text: 'Worked example\n\nCompare "quoted" terms and apostrophe\'s meaning.',
+          pageNumber: null,
+          sectionHeading: "Worked example",
+        },
       ],
     });
-    expect(extracted.sections.map(({ text }) => text).join("\n")).not.toMatch(/<\/?(?:p|h[1-6]|br)\b|&(?:amp|lt|gt);/);
+    expect(extracted.sections.map(({ text }) => text).join("\n")).not.toMatch(
+      /<\/?(?:p|h[1-6]|br)\b|&(?:amp|lt|gt);/,
+    );
   });
 
   it("handles consecutive headings without discarding heading-only sections", async () => {
-    const extracted = await extractDocx(createDocx({ paragraphs: documentFixtures.consecutiveHeadings }));
+    const extracted = await extractDocx(
+      createDocx({ paragraphs: documentFixtures.consecutiveHeadings }),
+    );
     expect(extracted.sections).toEqual([
       { text: "First heading", pageNumber: null, sectionHeading: "First heading" },
-      { text: "Second heading\n\nBody under second heading.", pageNumber: null, sectionHeading: "Second heading" },
+      {
+        text: "Second heading\n\nBody under second heading.",
+        pageNumber: null,
+        sectionHeading: "Second heading",
+      },
     ]);
   });
 
   it("extracts unheaded paragraphs without inventing pagination or headings", async () => {
-    expect(await extractDocx(createDocx({ paragraphs: documentFixtures.plainDocxParagraphs }))).toEqual({
+    expect(
+      await extractDocx(createDocx({ paragraphs: documentFixtures.plainDocxParagraphs })),
+    ).toEqual({
       pageCount: 1,
-      sections: [{ text: "First paragraph.\n\nSecond paragraph & details.", pageNumber: null, sectionHeading: null }],
+      sections: [
+        {
+          text: "First paragraph.\n\nSecond paragraph & details.",
+          pageNumber: null,
+          sectionHeading: null,
+        },
+      ],
     });
   });
 
   it("returns no sections for a whitespace-only DOCX", async () => {
-    expect(await extractDocx(createDocx({ paragraphs: documentFixtures.emptyDocxParagraphs })))
-      .toEqual({ pageCount: 1, sections: [] });
+    expect(
+      await extractDocx(createDocx({ paragraphs: documentFixtures.emptyDocxParagraphs })),
+    ).toEqual({ pageCount: 1, sections: [] });
   });
 });
 
 describe("extractDocument", () => {
   it("normalizes real extracted text and retains actual PDF citations and ordered chunks", async () => {
-    const extracted = await extractDocument({ buffer: createPdf({ pages: documentFixtures.pdfPages }), fileType: "pdf" });
+    const extracted = await extractDocument({
+      buffer: createPdf({ pages: documentFixtures.pdfPages }),
+      fileType: "pdf",
+    });
     expect(extracted.rawText).toBe("Lecture one\n\n\n\nLecture three (sources)");
     expect(extracted.pageCount).toBe(3);
-    expect(extracted.chunks.map(({ chunkIndex, pageNumber }) => ({ chunkIndex, pageNumber }))).toEqual([
-      { chunkIndex: 0, pageNumber: 1 }, { chunkIndex: 1, pageNumber: 3 },
+    expect(
+      extracted.chunks.map(({ chunkIndex, pageNumber }) => ({ chunkIndex, pageNumber })),
+    ).toEqual([
+      { chunkIndex: 0, pageNumber: 1 },
+      { chunkIndex: 1, pageNumber: 3 },
     ]);
   });
 
   it("rejects an image-only scanned PDF with actionable OCR guidance", async () => {
-    await expect(extractDocument({ buffer: createPdf({ pages: [null] }), fileType: "pdf" }))
-      .rejects.toMatchObject({ name: "MaterialError", code: "EXTRACTION_ERROR", message: expect.stringContaining("OCR") });
+    await expect(
+      extractDocument({ buffer: createPdf({ pages: [null] }), fileType: "pdf" }),
+    ).rejects.toMatchObject({
+      name: "MaterialError",
+      code: "EXTRACTION_ERROR",
+      message: expect.stringContaining("OCR"),
+    });
   });
 
   it("rejects an all-blank PDF", async () => {
-    await expect(extractDocument({ buffer: createPdf({ pages: ["", ""] }), fileType: "pdf" }))
-      .rejects.toMatchObject({ name: "MaterialError", code: "EXTRACTION_ERROR", message: expect.stringContaining("No readable text") });
+    await expect(
+      extractDocument({ buffer: createPdf({ pages: ["", ""] }), fileType: "pdf" }),
+    ).rejects.toMatchObject({
+      name: "MaterialError",
+      code: "EXTRACTION_ERROR",
+      message: expect.stringContaining("No readable text"),
+    });
   });
 
   it("rejects a whitespace-only DOCX", async () => {
-    await expect(extractDocument({ buffer: createDocx({ paragraphs: documentFixtures.emptyDocxParagraphs }), fileType: "docx" }))
-      .rejects.toMatchObject({ name: "MaterialError", code: "EXTRACTION_ERROR", message: expect.stringContaining("No readable text") });
+    await expect(
+      extractDocument({
+        buffer: createDocx({ paragraphs: documentFixtures.emptyDocxParagraphs }),
+        fileType: "docx",
+      }),
+    ).rejects.toMatchObject({
+      name: "MaterialError",
+      code: "EXTRACTION_ERROR",
+      message: expect.stringContaining("No readable text"),
+    });
   });
 
   it("wraps an unreadable PDF in a typed extraction error", async () => {
-    await expect(extractDocument({ buffer: documentFixtures.upload.invalidPdf, fileType: "pdf" }))
-      .rejects.toBeInstanceOf(MaterialError);
-    await expect(extractDocument({ buffer: documentFixtures.upload.invalidPdf, fileType: "pdf" }))
-      .rejects.toMatchObject({ code: "EXTRACTION_ERROR", cause: expect.any(Error) });
+    await expect(
+      extractDocument({ buffer: documentFixtures.upload.invalidPdf, fileType: "pdf" }),
+    ).rejects.toBeInstanceOf(MaterialError);
+    await expect(
+      extractDocument({ buffer: documentFixtures.upload.invalidPdf, fileType: "pdf" }),
+    ).rejects.toMatchObject({ code: "EXTRACTION_ERROR", cause: expect.any(Error) });
   });
 });

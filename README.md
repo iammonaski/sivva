@@ -18,26 +18,27 @@
 
 ## Tech Stack
 
-| Layer | Technology | Purpose / Notes |
-|---|---|---|
-| **Framework** | [Next.js 16](https://nextjs.org/) (App Router) + TypeScript | Full-stack architecture; Server Components by default |
-| **Styling & UI** | [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) | Custom design tokens; skeleton loaders for all loading states |
-| **Icons** | [Phosphor Icons](https://phosphoricons.com/) (`@phosphor-icons/react`) | Clean, consistent icon set |
-| **API & Transport** | [tRPC v11](https://trpc.io/) + [TanStack React Query](https://tanstack.com/query) | End-to-end type safety for queries and mutations |
-| **Authentication** | [Better Auth](https://www.better-auth.com/) | Email/password and Google OAuth; PostgreSQL/Drizzle integration |
-| **Database & ORM** | [PostgreSQL](https://www.postgresql.org/) (Docker / Neon) + [Drizzle ORM](https://orm.drizzle.team/) | Relational schema, migrations in `drizzle/`, type-safe queries |
-| **File Storage** | [Cloudinary](https://cloudinary.com/) (Authenticated / Private) | Secure, private storage under `sivva/materials/` with expiring signed URLs |
-| **AI Analysis** | [Google Gemini API](https://ai.google.dev/) (via REST) | Server-side structured generation validated with Zod schemas |
-| **Document Parsing** | `unpdf` (PDF) + `mammoth` (DOCX) | Server-side text and heading extraction with boundary tracking |
-| **Validation** | [Zod](https://zod.dev/) | Strict validation at all boundaries (tRPC inputs, AI outputs, env vars) |
-| **Testing** | [Vitest](https://vitest.dev/) | Isolated unit tests and PostgreSQL integration test suite |
-| **Package Manager** | [Bun](https://bun.sh/) | Fast package management and runtime scripts |
+| Layer                | Technology                                                                                           | Purpose / Notes                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Framework**        | [Next.js 16](https://nextjs.org/) (App Router) + TypeScript                                          | Full-stack architecture; Server Components by default                      |
+| **Styling & UI**     | [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)                    | Custom design tokens; skeleton loaders for all loading states              |
+| **Icons**            | [Phosphor Icons](https://phosphoricons.com/) (`@phosphor-icons/react`)                               | Clean, consistent icon set                                                 |
+| **API & Transport**  | [tRPC v11](https://trpc.io/) + [TanStack React Query](https://tanstack.com/query)                    | End-to-end type safety for queries and mutations                           |
+| **Authentication**   | [Better Auth](https://www.better-auth.com/)                                                          | Email/password and Google OAuth; PostgreSQL/Drizzle integration            |
+| **Database & ORM**   | [PostgreSQL](https://www.postgresql.org/) (Docker / Neon) + [Drizzle ORM](https://orm.drizzle.team/) | Relational schema, migrations in `drizzle/`, type-safe queries             |
+| **File Storage**     | [Cloudinary](https://cloudinary.com/) (Authenticated / Private)                                      | Secure, private storage under `sivva/materials/` with expiring signed URLs |
+| **AI Analysis**      | [Google Gemini API](https://ai.google.dev/) (via REST)                                               | Server-side structured generation validated with Zod schemas               |
+| **Document Parsing** | `unpdf` (PDF) + `mammoth` (DOCX)                                                                     | Server-side text and heading extraction with boundary tracking             |
+| **Validation**       | [Zod](https://zod.dev/)                                                                              | Strict validation at all boundaries (tRPC inputs, AI outputs, env vars)    |
+| **Testing**          | [Vitest](https://vitest.dev/)                                                                        | Isolated unit tests and PostgreSQL integration test suite                  |
+| **Package Manager**  | [Bun](https://bun.sh/)                                                                               | Fast package management and runtime scripts                                |
 
 ---
 
 ## Architecture & Design Principles
 
 ### Golden Rule: Thin Transport, Rich Feature Services
+
 - **Routers and Route Handlers are thin**: They authenticate requests, validate inputs, and delegate directly to feature services.
 - **Feature services own business logic**: Services in `src/features/*/services/` encapsulate core domain logic and are free from tRPC or React dependencies.
 
@@ -54,6 +55,7 @@ Client (App Router + React Query + Phosphor Icons)
 ```
 
 ### Document Ingestion & Analysis Pipeline
+
 1. **Upload & Storage**: Files are validated (PDF signature / DOCX structure, max 4 MiB) and uploaded to Cloudinary as private, authenticated assets.
 2. **Immediate Feedback**: The upload endpoint returns an HTTP 202 response with a material record in `processing` status.
 3. **Background Processing**: Next.js `after()` triggers text extraction, chunking (preserving genuine page numbers and headings without fabricating page counts), and structured Gemini analysis.
@@ -61,6 +63,7 @@ Client (App Router + React Query + Phosphor Icons)
 5. **Private Access**: Uploaded originals are never public; files are accessed strictly via authenticated, short-lived signed URLs.
 
 ### Design System
+
 - **Palette**: Nature-inspired academic tones — Forest Green (`#0F5132`), Sage Green (`#A7C957`), Mint (`#E8F5E9`), Neutral Surface (`#FFFFFF`), and Soft Background (`#FAFAF8`).
 - **Typography**: Plus Jakarta Sans.
 - **UX Consistency**: Skeleton loaders are used everywhere data is fetching — no bare "Loading..." text strings or disruptive spinners.
@@ -183,13 +186,13 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Available Scripts
 
-| Command | Description |
-|---|---|
-| `bun dev` | Starts the Next.js development server |
-| `bun run build` | Builds the application for production |
-| `bun start` | Starts the production server |
-| `bun run lint` | Runs ESLint checks |
-| `bun run test` | Runs the Vitest unit test suite |
+| Command                    | Description                                                         |
+| -------------------------- | ------------------------------------------------------------------- |
+| `bun dev`                  | Starts the Next.js development server                               |
+| `bun run build`            | Builds the application for production                               |
+| `bun start`                | Starts the production server                                        |
+| `bun run lint`             | Runs ESLint checks                                                  |
+| `bun run test`             | Runs the Vitest unit test suite                                     |
 | `bun run test:integration` | Runs PostgreSQL integration tests (requires local Docker container) |
 
 ---

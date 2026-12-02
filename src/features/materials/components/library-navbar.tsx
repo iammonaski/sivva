@@ -12,7 +12,7 @@ export function LibraryNavbar({ children }: { children?: ReactNode }) {
       </WorkspaceHeader>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0 flex-1 basis-full sm:basis-64">
-          <h1 className="line-clamp-2 wrap-anywhere text-2xl font-medium leading-8 tracking-tight sm:text-[32px] sm:leading-10">
+          <h1 className="line-clamp-2 text-2xl leading-8 font-medium tracking-tight wrap-anywhere sm:text-[32px] sm:leading-10">
             Course library
           </h1>
           <p className="mt-1 text-sm leading-5 text-muted-foreground">

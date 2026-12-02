@@ -13,10 +13,13 @@ const darkTokens = Object.fromEntries(
 
 function contrast(first: string, second: string) {
   const luminance = (hex: string) => {
-    const channels = hex.slice(1).match(/../g)!.map((channel) => {
-      const value = parseInt(channel, 16) / 255;
-      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    });
+    const channels = hex
+      .slice(1)
+      .match(/../g)!
+      .map((channel) => {
+        const value = parseInt(channel, 16) / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
   const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
@@ -24,8 +27,18 @@ function contrast(first: string, second: string) {
 }
 
 // Exercise the actual pre-hydration script against browser boundary inputs.
-function initializeTheme({ savedTheme, systemDark }: { savedTheme: string | null; systemDark: boolean }) {
-  const html = renderToStaticMarkup(<ThemeProvider><ThemeToggle /></ThemeProvider>);
+function initializeTheme({
+  savedTheme,
+  systemDark,
+}: {
+  savedTheme: string | null;
+  systemDark: boolean;
+}) {
+  const html = renderToStaticMarkup(
+    <ThemeProvider>
+      <ThemeToggle />
+    </ThemeProvider>,
+  );
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1];
   expect(script).toBeTruthy();
   const classes = new Set<string>();
@@ -38,7 +51,12 @@ function initializeTheme({ savedTheme, systemDark }: { savedTheme: string | null
   };
   runInNewContext(script!, {
     document: { documentElement: root },
-    localStorage: { getItem: (key: string) => { expect(key).toBe("sivva-theme"); return savedTheme; } },
+    localStorage: {
+      getItem: (key: string) => {
+        expect(key).toBe("sivva-theme");
+        return savedTheme;
+      },
+    },
     window: { matchMedia: () => ({ matches: systemDark }) },
   });
   return { classes, colorScheme: root.style.colorScheme };
@@ -46,7 +64,11 @@ function initializeTheme({ savedTheme, systemDark }: { savedTheme: string | null
 
 describe("app theme", () => {
   it("renders a stable, accessible toggle before hydration", () => {
-    const html = renderToStaticMarkup(<ThemeProvider><ThemeToggle /></ThemeProvider>);
+    const html = renderToStaticMarkup(
+      <ThemeProvider>
+        <ThemeToggle />
+      </ThemeProvider>,
+    );
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-label="Dark mode"');
     expect(html).toContain('aria-checked="false"');
@@ -61,11 +83,14 @@ describe("app theme", () => {
     expect(result.colorScheme).toBe(systemDark ? "dark" : "light");
   });
 
-  it.each(["light", "dark"])("restores saved %s mode regardless of system preference", (savedTheme) => {
-    const result = initializeTheme({ savedTheme, systemDark: savedTheme === "light" });
-    expect(result.classes.has(savedTheme)).toBe(true);
-    expect(result.colorScheme).toBe(savedTheme);
-  });
+  it.each(["light", "dark"])(
+    "restores saved %s mode regardless of system preference",
+    (savedTheme) => {
+      const result = initializeTheme({ savedTheme, systemDark: savedTheme === "light" });
+      expect(result.classes.has(savedTheme)).toBe(true);
+      expect(result.colorScheme).toBe(savedTheme);
+    },
+  );
 
   it("overrides every semantic color in dark mode", () => {
     const lightBlock = stylesheet.match(/:root\s*\{([^}]+)\}/)![1];

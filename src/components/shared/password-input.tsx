@@ -33,11 +33,7 @@ export function PasswordInput({
         onClick={() => setVisible(!visible)}
         className="absolute inset-y-0 right-0 h-full w-11 text-muted-foreground md:h-full md:w-10"
       >
-        {visible ? (
-          <EyeSlash size={18} aria-hidden="true" />
-        ) : (
-          <Eye size={18} aria-hidden="true" />
-        )}
+        {visible ? <EyeSlash size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
       </Button>
     </div>
   );

@@ -16,12 +16,18 @@ export async function POST(request: Request) {
       return Response.json({ error: "Upload from this application's library." }, { status: 403 });
     }
     const { session } = await createTRPCContext();
-    if (!session?.user) return Response.json({ error: "Sign in to upload documents." }, { status: 401 });
+    if (!session?.user)
+      return Response.json({ error: "Sign in to upload documents." }, { status: 401 });
     const { file, title } = await readUploadForm(request);
     const created = await createMaterial({ userId: session.user.id, file, title });
-    after(() => processMaterial({
-      materialId: created.materialId, userId: session.user.id, buffer: created.buffer, fileType: created.fileType,
-    }));
+    after(() =>
+      processMaterial({
+        materialId: created.materialId,
+        userId: session.user.id,
+        buffer: created.buffer,
+        fileType: created.fileType,
+      }),
+    );
     return Response.json(uploadResponseSchema.parse(created), { status: 202 });
   } catch (error) {
     return materialErrorResponse(error);

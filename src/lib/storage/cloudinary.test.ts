@@ -7,7 +7,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("private Cloudinary originals", () => {
   it("uploads authenticated originals into the app folder without changing storage IDs", async () => {
     const upload = mockCloudinaryUpload();
-    expect(await uploadOriginal({ buffer: Buffer.from("test"), storageId: "materials/test.pdf" })).toEqual({ storageId: "materials/test.pdf" });
+    expect(
+      await uploadOriginal({ buffer: Buffer.from("test"), storageId: "materials/test.pdf" }),
+    ).toEqual({ storageId: "materials/test.pdf" });
     expect(upload.mock.calls[0][0]).toMatchObject({
       public_id: "materials/test.pdf",
       asset_folder: "sivva/materials",
@@ -20,21 +22,37 @@ describe("private Cloudinary originals", () => {
 
   it("wraps upload failures and rejects invalid provider responses", async () => {
     mockCloudinaryUpload({ error: new Error("provider secret error") });
-    await expect(uploadOriginal({ buffer: Buffer.from("test"), storageId: "materials/test.pdf" })).rejects.toMatchObject({ code: "STORAGE_ERROR", message: expect.not.stringContaining("secret") });
+    await expect(
+      uploadOriginal({ buffer: Buffer.from("test"), storageId: "materials/test.pdf" }),
+    ).rejects.toMatchObject({
+      code: "STORAGE_ERROR",
+      message: expect.not.stringContaining("secret"),
+    });
     vi.restoreAllMocks();
     mockCloudinaryUpload({ result: { public_id: "" } });
-    await expect(uploadOriginal({ buffer: Buffer.from("test"), storageId: "materials/test.pdf" })).rejects.toMatchObject({ code: "STORAGE_ERROR" });
+    await expect(
+      uploadOriginal({ buffer: Buffer.from("test"), storageId: "materials/test.pdf" }),
+    ).rejects.toMatchObject({ code: "STORAGE_ERROR" });
   });
 
-  it.each(["ok", "not found"])("accepts deletion result %s with matching delivery type", async (result) => {
-    const deletion = mockCloudinaryDeletion({ result });
-    await deleteOriginal("materials/test.docx");
-    expect(deletion).toHaveBeenCalledWith("materials/test.docx", { resource_type: "raw", type: "authenticated", invalidate: true });
-  });
+  it.each(["ok", "not found"])(
+    "accepts deletion result %s with matching delivery type",
+    async (result) => {
+      const deletion = mockCloudinaryDeletion({ result });
+      await deleteOriginal("materials/test.docx");
+      expect(deletion).toHaveBeenCalledWith("materials/test.docx", {
+        resource_type: "raw",
+        type: "authenticated",
+        invalidate: true,
+      });
+    },
+  );
 
   it("rejects unexpected deletion results", async () => {
     mockCloudinaryDeletion({ result: "error" });
-    await expect(deleteOriginal("materials/test.pdf")).rejects.toMatchObject({ code: "STORAGE_ERROR" });
+    await expect(deleteOriginal("materials/test.pdf")).rejects.toMatchObject({
+      code: "STORAGE_ERROR",
+    });
   });
 
   it("signs short-lived raw downloads without duplicating extensions", () => {

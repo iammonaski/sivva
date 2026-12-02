@@ -24,31 +24,38 @@ describe("study desk", () => {
     expect(html).toContain('href="/library/lecture-1?tab=topics&amp;topic=topic-2"');
   });
 
-  it.each([["processing", "Check progress"], ["error", "Review issue"]])(
-    "links a %s lecture to the document without a study tab",
-    (status, label) => {
-      const html = renderToStaticMarkup(<FeaturedLecture lecture={{ ...lecture, status }} />);
-      expect(html).toContain(label);
-      expect(html).toContain('href="/library/lecture-1"');
-      expect(html).not.toContain("?tab=");
-    },
-  );
+  it.each([
+    ["processing", "Check progress"],
+    ["error", "Review issue"],
+  ])("links a %s lecture to the document without a study tab", (status, label) => {
+    const html = renderToStaticMarkup(<FeaturedLecture lecture={{ ...lecture, status }} />);
+    expect(html).toContain(label);
+    expect(html).toContain('href="/library/lecture-1"');
+    expect(html).not.toContain("?tab=");
+  });
 
   it("links to real lecture tabs and individual topics", () => {
     const tools = renderToStaticMarkup(<LectureTools lecture={lecture} />);
     for (const tab of ["topics", "guide", "ask", "resources"]) {
       expect(tools).toContain(`href="/library/lecture-1?tab=${tab}"`);
     }
-    const featured = renderToStaticMarkup(<FeaturedLecture lecture={{ ...lecture, lastOpenedAt: null }} />);
+    const featured = renderToStaticMarkup(
+      <FeaturedLecture lecture={{ ...lecture, lastOpenedAt: null }} />,
+    );
     expect(featured).toContain('href="/library/lecture-1?tab=topics&amp;topic=topic-2"');
   });
 
   it("distinguishes the full library count from the latest uploads", () => {
-    const html = renderToStaticMarkup(<LibrarySnapshot totalMaterials={9} recentMaterials={[
-      lecture,
-      { ...lecture, id: "lecture-2", status: "analyzing" },
-      { ...lecture, id: "lecture-3", status: "error" },
-    ]} />);
+    const html = renderToStaticMarkup(
+      <LibrarySnapshot
+        totalMaterials={9}
+        recentMaterials={[
+          lecture,
+          { ...lecture, id: "lecture-2", status: "analyzing" },
+          { ...lecture, id: "lecture-3", status: "error" },
+        ]}
+      />,
+    );
     expect(html).toMatch(/Library notes<\/dt><dd[^>]*>9<\/dd><dd[^>]*>All uploads<\/dd>/);
     for (const label of ["Ready to study", "In progress", "Needs attention"]) {
       expect(html).toMatch(new RegExp(`${label}</dt><dd[^>]*>1</dd><dd[^>]*>Last 3 uploads</dd>`));

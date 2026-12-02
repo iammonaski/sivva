@@ -15,7 +15,9 @@ function browserEnvironment(saved?: string) {
   const browser = Object.assign(new EventTarget(), {
     localStorage: {
       getItem: vi.fn((key: string) => entries.get(key) ?? null),
-      setItem: vi.fn((key: string, value: string) => { entries.set(key, value); }),
+      setItem: vi.fn((key: string, value: string) => {
+        entries.set(key, value);
+      }),
     },
   });
   vi.stubGlobal("window", browser);
@@ -34,7 +36,8 @@ describe("sidebar preference", () => {
 
   it("persists a toggle, notifies subscribers and cleans up listeners", async () => {
     const { browser } = browserEnvironment();
-    const { getSidebarCollapsed, setSidebarCollapsed, subscribeToSidebarPreference } = await import("./sidebar-preference");
+    const { getSidebarCollapsed, setSidebarCollapsed, subscribeToSidebarPreference } =
+      await import("./sidebar-preference");
     const onChange = vi.fn();
     const unsubscribe = subscribeToSidebarPreference(onChange);
     setSidebarCollapsed(true);
@@ -49,7 +52,8 @@ describe("sidebar preference", () => {
 
   it("follows another tab's preference and storage clearing", async () => {
     const { browser, entries } = browserEnvironment();
-    const { getSidebarCollapsed, setSidebarCollapsed, subscribeToSidebarPreference } = await import("./sidebar-preference");
+    const { getSidebarCollapsed, setSidebarCollapsed, subscribeToSidebarPreference } =
+      await import("./sidebar-preference");
     const onChange = vi.fn();
     const unsubscribe = subscribeToSidebarPreference(onChange);
     setSidebarCollapsed(true);
@@ -66,11 +70,15 @@ describe("sidebar preference", () => {
 
   it("keeps toggles functional when storage reads or writes are blocked", async () => {
     const { browser } = browserEnvironment("false");
-    browser.localStorage.setItem.mockImplementation(() => { throw new Error("Storage blocked"); });
+    browser.localStorage.setItem.mockImplementation(() => {
+      throw new Error("Storage blocked");
+    });
     const { getSidebarCollapsed, setSidebarCollapsed } = await import("./sidebar-preference");
     setSidebarCollapsed(true);
     expect(getSidebarCollapsed()).toBe(true);
-    browser.localStorage.getItem.mockImplementation(() => { throw new Error("Storage blocked"); });
+    browser.localStorage.getItem.mockImplementation(() => {
+      throw new Error("Storage blocked");
+    });
     setSidebarCollapsed(false);
     expect(getSidebarCollapsed()).toBe(false);
   });

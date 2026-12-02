@@ -7,7 +7,8 @@ export type MaterialFileType = z.infer<typeof fileTypeSchema>;
 export const materialIdSchema = z.object({ id: z.string().min(1).max(200) });
 export const studyTabSchema = z.enum(["overview", "topics", "guide", "ask", "resources"]);
 export const studyPositionSchema = materialIdSchema.extend({
-  tab: studyTabSchema.default("overview"), topicId: z.string().min(1).max(200).nullable().default(null),
+  tab: studyTabSchema.default("overview"),
+  topicId: z.string().min(1).max(200).nullable().default(null),
 });
 export const uploadResponseSchema = z.object({
   materialId: z.string().min(1),

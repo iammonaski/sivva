@@ -45,9 +45,5 @@ export function subscribeToSidebarPreference(onChange: () => void) {
 const getServerSnapshot = () => false;
 
 export function useSidebarPreference() {
-  return useSyncExternalStore(
-    subscribeToSidebarPreference,
-    getSidebarCollapsed,
-    getServerSnapshot,
-  );
+  return useSyncExternalStore(subscribeToSidebarPreference, getSidebarCollapsed, getServerSnapshot);
 }

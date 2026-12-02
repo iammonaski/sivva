@@ -21,11 +21,32 @@ describe("normalizeText", () => {
 
 describe("chunkDocument", () => {
   it("preserves global chunk order and never crosses a page or heading boundary", () => {
-    const chunks = chunkDocument({ sections: documentFixtures.sectionBoundaries, maxTokens: 5, overlapTokens: 1 });
+    const chunks = chunkDocument({
+      sections: documentFixtures.sectionBoundaries,
+      maxTokens: 5,
+      overlapTokens: 1,
+    });
     expect(chunks.map(({ chunkIndex }) => chunkIndex)).toEqual(chunks.map((_, index) => index));
-    expect(chunks.map(({ pageNumber }) => pageNumber)).toEqual([1, 1, 1, 3, 3, 3, null, null, null, null, null, null]);
+    expect(chunks.map(({ pageNumber }) => pageNumber)).toEqual([
+      1,
+      1,
+      1,
+      3,
+      3,
+      3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
     for (const chunk of chunks) {
-      const source = documentFixtures.sectionBoundaries.find((section) => section.pageNumber === chunk.pageNumber && section.sectionHeading === chunk.sectionHeading);
+      const source = documentFixtures.sectionBoundaries.find(
+        (section) =>
+          section.pageNumber === chunk.pageNumber &&
+          section.sectionHeading === chunk.sectionHeading,
+      );
       expect(source).toBeDefined();
       expect(source!.text).toContain(chunk.text);
       expect(chunk.text).toMatch(/^(a+|b+|c+|d+)$/);
@@ -38,16 +59,30 @@ describe("chunkDocument", () => {
     const text = documentFixtures.overlapText;
     const chunks = chunkText(text, { maxTokens: 5, overlapTokens: 1 });
     expect(chunks.map(({ text: content }) => content)).toEqual([
-      text.slice(0, 20), text.slice(16, 36), text.slice(32, 52), text.slice(48),
+      text.slice(0, 20),
+      text.slice(16, 36),
+      text.slice(32, 52),
+      text.slice(48),
     ]);
-    expect(chunks[0].text + chunks.slice(1).map(({ text: content }) => content.slice(4)).join("")).toBe(text);
+    expect(
+      chunks[0].text +
+        chunks
+          .slice(1)
+          .map(({ text: content }) => content.slice(4))
+          .join(""),
+    ).toBe(text);
   });
 
   it("prefers a nearby word boundary rather than breaking a word", () => {
     const text = documentFixtures.boundaryText;
     const chunks = chunkText(text, { maxTokens: 5, overlapTokens: 0 });
     expect(chunks[0].text).toBe("alpha beta gamma");
-    expect(chunks.map(({ text: content }) => content).join("").replace(/\s/g, "")).toBe(text.replace(/\s/g, ""));
+    expect(
+      chunks
+        .map(({ text: content }) => content)
+        .join("")
+        .replace(/\s/g, ""),
+    ).toBe(text.replace(/\s/g, ""));
     expect(chunks.every(({ text: content }) => Array.from(content).length <= 20)).toBe(true);
   });
 
@@ -56,7 +91,9 @@ describe("chunkDocument", () => {
     const chunks = chunkText(text, { maxTokens: 7, overlapTokens: 0 });
     expect(chunks).toHaveLength(Math.ceil(text.length / 28));
     expect(chunks.map(({ text: content }) => content).join("")).toBe(text);
-    expect(chunks.every(({ text: content, tokenCount }) => content.length <= 28 && tokenCount <= 7)).toBe(true);
+    expect(
+      chunks.every(({ text: content, tokenCount }) => content.length <= 28 && tokenCount <= 7),
+    ).toBe(true);
   });
 
   it("counts Unicode code points rather than UTF-16 units and never splits surrogate pairs", () => {
@@ -81,10 +118,18 @@ describe("chunkDocument", () => {
   it("uses bounded defaults and skips empty sections without creating empty chunks", () => {
     expect(chunkDocument({ sections: [] })).toEqual([]);
     expect(chunkDocument({ sections: [documentFixtures.sectionBoundaries[1]] })).toEqual([]);
-    const chunks = chunkDocument({ sections: [{ text: documentFixtures.largeWord, pageNumber: 1, sectionHeading: null }] });
+    const chunks = chunkDocument({
+      sections: [{ text: documentFixtures.largeWord, pageNumber: 1, sectionHeading: null }],
+    });
     expect(chunks[0].text).toHaveLength(3000);
     expect(chunks.every(({ tokenCount }) => tokenCount <= 750)).toBe(true);
-    expect(chunks[0].text + chunks.slice(1).map(({ text }) => text.slice(400)).join("")).toBe(documentFixtures.largeWord);
+    expect(
+      chunks[0].text +
+        chunks
+          .slice(1)
+          .map(({ text }) => text.slice(400))
+          .join(""),
+    ).toBe(documentFixtures.largeWord);
   });
 
   it.each([

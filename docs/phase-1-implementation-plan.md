@@ -81,6 +81,7 @@ flowchart TD
 ## Staged Implementation Plan
 
 ### Stage 1: Foundation, Local Docker Postgres & Design System Setup
+
 - [x] **Docker Setup**: Create `docker-compose.yml` with `postgres:16-alpine` (port 5432, healthcheck, persistent volume `pgdata`).
 - [x] **Project Realignment**: Move `app/` into `src/app/` to match `AGENTS.md` spec and update `tsconfig.json` path mappings (`@/*` -> `./src/*`).
 - [x] **Dependency Installation (`bun`)**:
@@ -100,6 +101,7 @@ flowchart TD
 ---
 
 ### Stage 2: Database Schema & Authentication (Email + Google)
+
 - [x] **Drizzle Schema (`src/lib/db/schema/`)**:
   - `auth.ts`: Better Auth tables (user, session, account, verification) with Google provider support.
   - `materials.ts`: Material metadata, file type (`pdf`, `docx`), Cloudinary ID/URL, status (`pending`, `processing`, `ready`, `error`).
@@ -119,6 +121,7 @@ flowchart TD
 ---
 
 ### Stage 3: tRPC Transport & App Shell
+
 - [x] **tRPC Infrastructure (`src/server/trpc/`)**:
   - `context.ts`: Session resolution from Better Auth.
   - `init.ts`: Base procedure and error formatting.
@@ -135,6 +138,7 @@ flowchart TD
 ---
 
 ### Stage 4: Document Ingestion, Parsing & Chunking
+
 - [x] **Storage Adapter (`src/lib/storage/cloudinary.ts`)**:
   - Authenticated raw Cloudinary upload, short-lived signed resource access, and original deletion.
 - [x] **Extractors (`src/features/documents/extractors/`)**:
@@ -156,6 +160,7 @@ flowchart TD
 ---
 
 ### Stage 5: AI Analysis Pipeline (Gemini + Zod)
+
 - [x] **Gemini Client (`src/lib/ai/gemini.ts`)**:
   - Server-only `generateContent` REST client, explicit configurable model, timeout and bounded input/output. No new SDK dependency.
 - [x] **Structured Schemas & Prompts (`src/lib/ai/schemas/`, `prompts/`)**:
@@ -177,6 +182,7 @@ flowchart TD
 ---
 
 ### Stage 6: Grounded Q&A / Tutor Engine & Streaming
+
 - [x] **Retrieval Service (`src/features/tutor/services/retrieval-service.ts`)**:
   - Owner/material-scoped PostgreSQL full-text retrieval using the existing English GIN index. Ranked OR-lexeme matches, up to six whole chunks / 18,000 context characters, with genuine page/section metadata.
 - [x] **Tutor Service (`src/features/tutor/services/tutor-service.ts`)**:
@@ -194,6 +200,7 @@ flowchart TD
 ---
 
 ### Stage 7: Frontend UI & Study Workspace (Skeletons & Phosphor Icons)
+
 - [x] **Shared UI Components (`src/components/ui/`)**:
   - Design-token tabs with arrow/Home/End keyboard support, badges and reduced-motion skeletons; safe study-text presentation without model HTML or remote links.
   - Skeletons for study content, conversation lists/history/first deltas, uploads, dashboard and library.

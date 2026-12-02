@@ -33,17 +33,14 @@ export const conversations = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title"),
-    messages: jsonb("messages")
-      .$type<ConversationMessage[]>()
-      .notNull()
-      .default([]),
+    messages: jsonb("messages").$type<ConversationMessage[]>().notNull().default([]),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
     index("conversations_material_id_idx").on(table.materialId),
     index("conversations_user_id_idx").on(table.userId),
-  ]
+  ],
 );
 
 export const conversationsRelations = relations(conversations, ({ one }) => ({

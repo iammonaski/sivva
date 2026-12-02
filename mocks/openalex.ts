@@ -12,13 +12,18 @@ export function openAlexWork({
   abstract = null as Record<string, number[]> | null,
 } = {}) {
   return {
-    id, title, type, publication_year: year,
+    id,
+    title,
+    type,
+    publication_year: year,
     open_access: { is_oa: isOpen, oa_url: url },
     abstract_inverted_index: abstract,
   };
 }
 
 export function mockOpenAlexResponse() {
-  openAlexFetch.mockReset().mockImplementation(async () => Response.json({ results: [openAlexWork()] }));
+  openAlexFetch
+    .mockReset()
+    .mockImplementation(async () => Response.json({ results: [openAlexWork()] }));
   vi.stubGlobal("fetch", openAlexFetch);
 }

@@ -16,9 +16,7 @@ export const topics = pgTable(
     order: integer("order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [
-    index("topics_material_id_idx").on(table.materialId),
-  ]
+  (table) => [index("topics_material_id_idx").on(table.materialId)],
 );
 
 export const topicsRelations = relations(topics, ({ one }) => ({

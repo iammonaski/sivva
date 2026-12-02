@@ -19,15 +19,26 @@ const errorResponseSchema = z.object({
 });
 function decodeText(value: string) {
   let text = "";
-  new Parser({ ontext: (part) => { text += part; } }).end(value.replaceAll("<", "&lt;"));
+  new Parser({
+    ontext: (part) => {
+      text += part;
+    },
+  }).end(value.replaceAll("<", "&lt;"));
   return text;
 }
 
-const unavailable = () => new ResourceError("UNAVAILABLE", "YouTube search is unavailable right now. Try again in a moment.");
+const unavailable = () =>
+  new ResourceError(
+    "UNAVAILABLE",
+    "YouTube search is unavailable right now. Try again in a moment.",
+  );
 
 export async function searchYouTube(topicTitle: string) {
   if (!env.YOUTUBE_API_KEY) {
-    throw new ResourceError("NOT_CONFIGURED", "YouTube search hasn’t been set up for this deployment.");
+    throw new ResourceError(
+      "NOT_CONFIGURED",
+      "YouTube search hasn’t been set up for this deployment.",
+    );
   }
 
   const match = topicMatcher(topicTitle);
@@ -48,7 +59,9 @@ export async function searchYouTube(topicTitle: string) {
   try {
     response = await fetch(url, {
       headers: { "x-goog-api-key": env.YOUTUBE_API_KEY },
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
     });
   } catch {
     throw unavailable();
@@ -56,23 +69,37 @@ export async function searchYouTube(topicTitle: string) {
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = errorResponseSchema.safeParse(body);
-    if (response.status === 429 || (error.success && error.data.error.errors.some(({ reason }) =>
-      ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"].includes(reason)))) {
-      throw new ResourceError("QUOTA_EXCEEDED", "YouTube’s search limit has been reached. Try again later.");
+    if (
+      response.status === 429 ||
+      (error.success &&
+        error.data.error.errors.some(({ reason }) =>
+          ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"].includes(reason),
+        ))
+    ) {
+      throw new ResourceError(
+        "QUOTA_EXCEEDED",
+        "YouTube’s search limit has been reached. Try again later.",
+      );
     }
     throw unavailable();
   }
 
   const parsed = searchResponseSchema.safeParse(body);
   if (!parsed.success) throw unavailable();
-  const videos = new Map<string, { id: string; title: string; channel: string; reason: string; titleMatch: boolean }>();
+  const videos = new Map<
+    string,
+    { id: string; title: string; channel: string; reason: string; titleMatch: boolean }
+  >();
   let validResults = 0;
 
   for (const item of parsed.data.items) {
     const video = searchResultSchema.safeParse(item);
     if (!video.success) continue;
     validResults++;
-    const { id: { videoId: id }, snippet } = video.data;
+    const {
+      id: { videoId: id },
+      snippet,
+    } = video.data;
     if (videos.has(id)) continue;
     const title = decodeText(snippet.title);
     const titleMatch = match(title);
@@ -93,7 +120,10 @@ export async function searchYouTube(topicTitle: string) {
     .sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch))
     .slice(0, 5)
     .map(({ id, title, channel, reason }) => ({
-      id, title, channel, reason,
+      id,
+      title,
+      channel,
+      reason,
       url: `https://www.youtube.com/watch?v=${id}`,
       thumbnail: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
     }));

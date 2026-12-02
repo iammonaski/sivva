@@ -13,12 +13,19 @@ describe("document analysis validation", () => {
     expect(studyGuideSchema.parse(guide)).toEqual(guide);
   });
   it.each([
-    {}, { topics: [], studyGuide: createAnalysis().studyGuide },
+    {},
+    { topics: [], studyGuide: createAnalysis().studyGuide },
     { ...createAnalysis(), topics: [{ title: " ", summary: "Summary" }] },
     { ...createAnalysis(), studyGuide: { ...createAnalysis().studyGuide, keyTerms: [123] } },
     { ...createAnalysis(), unexpected: "Injected field" },
-    { ...createAnalysis(), studyGuide: { ...createAnalysis().studyGuide, overview: "x".repeat(12_001) } },
-    { ...createAnalysis(), studyGuide: { ...createAnalysis().studyGuide, keyConcepts: [{ term: "Term" }] } },
+    {
+      ...createAnalysis(),
+      studyGuide: { ...createAnalysis().studyGuide, overview: "x".repeat(12_001) },
+    },
+    {
+      ...createAnalysis(),
+      studyGuide: { ...createAnalysis().studyGuide, keyConcepts: [{ term: "Term" }] },
+    },
   ])("rejects invalid or unexpected fields: %#", (output) => {
     expect(analysisSchema.safeParse(output).success).toBe(false);
   });
