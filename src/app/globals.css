@@ -3,7 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-plus-jakarta-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans:
+    var(--font-plus-jakarta-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -42,36 +43,36 @@
 
 :root {
   color-scheme: light;
-  --background: #FAFAF8;
+  --background: #fafaf8;
   --foreground: #111827;
-  --surface: #FFFFFF;
+  --surface: #ffffff;
 
   /* Primary: Forest Green */
-  --primary: #0F5132;
-  --primary-foreground: #FFFFFF;
+  --primary: #0f5132;
+  --primary-foreground: #ffffff;
 
   /* Secondary: Sage Green */
-  --secondary: #A7C957;
+  --secondary: #a7c957;
   --secondary-foreground: #111827;
 
   /* Accent: Mint */
-  --accent: #E8F5E9;
-  --accent-foreground: #0F5132;
+  --accent: #e8f5e9;
+  --accent-foreground: #0f5132;
 
   /* Muted */
-  --muted: #F3F4F6;
-  --muted-foreground: #6B7280;
+  --muted: #f3f4f6;
+  --muted-foreground: #6b7280;
 
   /* Border & Input */
-  --border: #E5E7EB;
-  --input: #E5E7EB;
-  --ring: #0F5132;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #0f5132;
 
   /* Status Colors */
-  --success: #16A34A;
-  --warning: #F59E0B;
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
 
   --radius: 12px;
 }
@@ -81,26 +82,26 @@
 
   /* Charcoal canvas with lighter surfaces for cards and controls. */
   --background: #191919;
-  --foreground: #EDEDED;
+  --foreground: #ededed;
   --surface: #212121;
 
   /* Deepened greens so the theme reads richer on dark surfaces. */
-  --primary: #4BB07A;
-  --primary-foreground: #071A10;
-  --secondary: #8FB761;
-  --secondary-foreground: #101B12;
-  --accent: #1D3123;
-  --accent-foreground: #A5DFBB;
+  --primary: #4bb07a;
+  --primary-foreground: #071a10;
+  --secondary: #8fb761;
+  --secondary-foreground: #101b12;
+  --accent: #1d3123;
+  --accent-foreground: #a5dfbb;
 
-  --muted: #2A2A2A;
-  --muted-foreground: #A1A1A1;
-  --border: #3A3A3A;
+  --muted: #2a2a2a;
+  --muted-foreground: #a1a1a1;
+  --border: #3a3a3a;
   --input: #777777;
-  --ring: #4BB07A;
+  --ring: #4bb07a;
 
-  --success: #4CCB7D;
-  --warning: #F4C16B;
-  --destructive: #FF8D8D;
+  --success: #4ccb7d;
+  --warning: #f4c16b;
+  --destructive: #ff8d8d;
   --destructive-foreground: #351212;
 }
 
@@ -113,7 +114,8 @@ body {
 .workspace-header-sticky {
   --workspace-header-surface: var(--surface);
   --workspace-header-divider-opacity: 35%;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) var(--workspace-header-divider-opacity), transparent);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--border) var(--workspace-header-divider-opacity), transparent);
   background-color: var(--workspace-header-surface);
 }
 
@@ -206,9 +208,101 @@ body {
   }
 }
 
+@keyframes lattice-on {
+  0%,
+  100% {
+    opacity: var(--ll-idle);
+  }
+  18%,
+  42% {
+    opacity: var(--ll-peak);
+  }
+  62% {
+    opacity: var(--ll-idle);
+  }
+}
+@keyframes lattice-on-45 {
+  0%,
+  100% {
+    opacity: var(--ll-idle);
+  }
+  13%,
+  31% {
+    opacity: var(--ll-peak);
+  }
+  45% {
+    opacity: var(--ll-idle);
+  }
+}
+@keyframes lattice-on-35 {
+  0%,
+  100% {
+    opacity: var(--ll-idle);
+  }
+  10%,
+  24% {
+    opacity: var(--ll-peak);
+  }
+  35% {
+    opacity: var(--ll-idle);
+  }
+}
+@keyframes lattice-on-25 {
+  0%,
+  100% {
+    opacity: var(--ll-idle);
+  }
+  7%,
+  17% {
+    opacity: var(--ll-peak);
+  }
+  25% {
+    opacity: var(--ll-idle);
+  }
+}
+
+@keyframes prompt-bar-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes prompt-bar-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-run {
+    --ll-peak: 0.7;
+  }
+  .ll-run > span {
+    animation-delay: 0ms !important;
+    animation-duration: 1400ms !important;
+  }
+  .ll-mark {
+    transform: none !important;
+  }
+  .ll-text {
+    filter: none !important;
+  }
+}
+
 /* A tablet's wide viewport doesn't make its touch targets desktop-sized. */
 @media (pointer: coarse), (min-width: 48rem) and (max-width: 63.999rem) {
-  [data-slot="button"], [data-slot="input"] { min-height: 44px; }
-  [data-slot="button"][data-size^="icon"] { min-width: 44px; }
-  [data-slot="input"] { font-size: 1rem; }
+  [data-slot="button"],
+  [data-slot="input"] {
+    min-height: 44px;
+  }
+  [data-slot="button"][data-size^="icon"] {
+    min-width: 44px;
+  }
+  [data-slot="input"] {
+    font-size: 1rem;
+  }
 }
