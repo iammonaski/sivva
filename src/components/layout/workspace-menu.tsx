@@ -52,12 +52,7 @@ export function MobileWorkspaceMenu() {
   return (
     <div className="shrink-0 lg:hidden">
       <Suspense
-        fallback={
-          <Skeleton
-            aria-label="Loading workspace menu"
-            className="size-11 rounded-md"
-          />
-        }
+        fallback={<Skeleton aria-label="Loading workspace menu" className="size-11 rounded-md" />}
       >
         <WorkspaceMenu placement="mobile" />
       </Suspense>
@@ -77,11 +72,7 @@ export function WorkspaceMenu({
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const { theme, setTheme } = useTheme();
-  const mounted = useSyncExternalStore(
-    subscribe,
-    clientSnapshot,
-    serverSnapshot,
-  );
+  const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
   const account = session?.user;
@@ -113,10 +104,7 @@ export function WorkspaceMenu({
         )}
       >
         <Skeleton
-          className={cn(
-            "shrink-0 rounded-sm bg-border",
-            collapsed ? "size-7" : "size-9",
-          )}
+          className={cn("shrink-0 rounded-sm bg-border", collapsed ? "size-7" : "size-9")}
         />
         {!collapsed && (
           <div className="space-y-1.5">
@@ -144,7 +132,7 @@ export function WorkspaceMenu({
             variant="outline"
             size="icon"
             aria-label="Open workspace menu"
-            className="size-11 touch-manipulation text-muted-foreground active:bg-muted data-[state=open]:bg-accent data-[state=open]:text-accent-foreground"
+            className="size-11 touch-manipulation text-muted-foreground active:bg-muted data-[state=open]:bg-muted data-[state=open]:text-foreground"
           >
             <List className="size-5" aria-hidden="true" />
           </Button>
@@ -153,7 +141,7 @@ export function WorkspaceMenu({
             variant="ghost"
             aria-label={`${accountName}, open profile menu`}
             className={cn(
-              "h-14! w-full bg-transparent px-0 text-left font-normal hover:bg-muted focus-visible:ring-inset focus-visible:ring-offset-0",
+              "h-14! w-full bg-transparent px-0 text-left font-normal hover:bg-muted focus-visible:ring-offset-0 focus-visible:ring-inset",
               !collapsed && "h-14 justify-start gap-2.5 px-2.5",
             )}
           >
@@ -163,28 +151,20 @@ export function WorkspaceMenu({
                 collapsed ? "size-7" : "size-9",
               )}
             >
-              <User
-                className={collapsed ? "size-4" : "size-5"}
-                aria-hidden="true"
-              />
+              <User className={collapsed ? "size-4" : "size-5"} aria-hidden="true" />
             </span>
             {!collapsed && (
               <>
                 <span className="min-w-0 flex-1">
                   <span
-                    className="block truncate text-sm font-medium leading-5"
+                    className="block truncate text-sm leading-5 font-medium"
                     title={accountName}
                   >
                     {accountName}
                   </span>
-                  <span className="block text-xs leading-4 text-muted-foreground">
-                    Account
-                  </span>
+                  <span className="block text-xs leading-4 text-muted-foreground">Account</span>
                 </span>
-                <CaretUpDown
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
+                <CaretUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </>
             )}
           </Button>
@@ -195,11 +175,7 @@ export function WorkspaceMenu({
         align={mobile ? "end" : "start"}
         sideOffset={8}
         collisionPadding={12}
-        className={
-          mobile
-            ? "w-64 max-w-[calc(100vw-1.5rem)] lg:hidden"
-            : "w-64 max-lg:hidden"
-        }
+        className={mobile ? "w-64 max-w-[calc(100vw-1.5rem)] lg:hidden" : "w-64 max-lg:hidden"}
       >
         <DropdownMenuLabel className="flex items-center gap-2.5 px-2.5 py-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-accent text-accent-foreground">
@@ -211,25 +187,21 @@ export function WorkspaceMenu({
           </span>
           <div className="min-w-0 flex-1">
             {isPending && !account ? (
-              <div
-                aria-busy="true"
-                aria-label="Fetching your profile"
-                className="space-y-1.5"
-              >
+              <div aria-busy="true" aria-label="Fetching your profile" className="space-y-1.5">
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-3 w-32 max-w-full" />
               </div>
             ) : (
               <>
                 <span
-                  className="block truncate text-sm font-medium leading-5"
+                  className="block truncate text-sm leading-5 font-medium"
                   title={account ? accountName : undefined}
                 >
                   {account ? accountName : "Sivva"}
                 </span>
                 {account && (
                   <span
-                    className="mt-0.5 block truncate text-xs font-normal leading-4 text-muted-foreground"
+                    className="mt-0.5 block truncate text-xs leading-4 font-normal text-muted-foreground"
                     title={account.email}
                   >
                     {account.email}
@@ -250,16 +222,11 @@ export function WorkspaceMenu({
                   <DropdownMenuItem
                     key={href}
                     asChild
-                    className={cn(
-                      "min-h-11 touch-manipulation",
-                      active && "bg-accent font-medium text-accent-foreground",
-                    )}
+                    className={cn("touch-manipulation", active && "bg-muted font-medium")}
                   >
                     <Link
                       href={href}
-                      aria-current={
-                        current ? "page" : active ? "location" : undefined
-                      }
+                      aria-current={current ? "page" : active ? "location" : undefined}
                     >
                       <Icon
                         className="size-4"
@@ -269,7 +236,7 @@ export function WorkspaceMenu({
                       {label}
                       {active && (
                         <Check
-                          className="ml-auto size-4 text-accent-foreground"
+                          className="ml-auto size-4 text-muted-foreground"
                           aria-hidden="true"
                         />
                       )}
@@ -282,18 +249,15 @@ export function WorkspaceMenu({
           </>
         )}
         {account ? (
-          <DropdownMenuItem asChild className={mobile ? "min-h-11" : "min-h-8"}>
-            <Link
-              href="/settings"
-              aria-current={pathname === "/settings" ? "page" : undefined}
-            >
+          <DropdownMenuItem asChild>
+            <Link href="/settings" aria-current={pathname === "/settings" ? "page" : undefined}>
               <Gear className="size-4" aria-hidden="true" />
               Settings
             </Link>
           </DropdownMenuItem>
         ) : (
           !isPending && (
-            <DropdownMenuItem asChild className="min-h-11">
+            <DropdownMenuItem asChild>
               <Link href="/login">
                 <User className="size-4" aria-hidden="true" />
                 Sign in
@@ -320,7 +284,7 @@ export function WorkspaceMenu({
                 disabled={!mounted || !theme}
                 onSelect={(event) => event.preventDefault()}
                 className={cn(
-                  "justify-center p-0 text-muted-foreground touch-manipulation [&>span]:hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground",
+                  "min-h-0 touch-manipulation justify-center p-0 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[state=checked]:bg-surface data-[state=checked]:text-foreground md:min-h-0 md:py-0 [&>span]:hidden",
                   mobile ? "size-9" : "size-7",
                 )}
               >
@@ -334,7 +298,6 @@ export function WorkspaceMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={signingOut}
-              className={mobile ? "min-h-11" : "min-h-8"}
               onSelect={(event) => {
                 event.preventDefault();
                 void handleSignOut();

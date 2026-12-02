@@ -50,7 +50,11 @@ export interface MaterialItem {
 export type SortOption = "newest" | "oldest" | "title" | "size";
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const fullDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const fullDate = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 
 export function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -110,15 +114,13 @@ export function LibraryToolbar({
     size: "Size (largest)",
   };
 
-  const uploadElement = uploadSlot ?? (
-    <UploadDocument label="Upload notes" compactOnMobile />
-  );
+  const uploadElement = uploadSlot ?? <UploadDocument label="Upload notes" compactOnMobile />;
 
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {/* On mobile: Search and Upload on the same line */}
-        <div className="flex items-center gap-2 min-w-0 flex-1 sm:max-w-md">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
           <SearchInput
             id="library-search"
             label="Search materials"
@@ -127,12 +129,10 @@ export function LibraryToolbar({
             onValueChange={onSearchChange}
             className="w-full"
           />
-          <div className="sm:hidden shrink-0">
-            {uploadElement}
-          </div>
+          <div className="shrink-0 sm:hidden">{uploadElement}</div>
         </div>
 
-        <div className="hidden sm:block shrink-0">
+        <div className="hidden shrink-0 sm:block">
           {uploadSlot ?? <UploadDocument label="Upload notes" />}
         </div>
       </div>
@@ -144,7 +144,7 @@ export function LibraryToolbar({
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
-                className="h-8 max-md:min-h-8! gap-1.5 px-2.5 text-xs font-normal md:h-11 lg:h-9"
+                className="h-8 gap-1.5 px-2.5 text-xs font-normal max-md:min-h-8! md:h-11 lg:h-9"
               >
                 <span className="text-muted-foreground">Sort:</span>
                 <span className="font-medium text-foreground">{sortLabels[sort]}</span>
@@ -155,7 +155,8 @@ export function LibraryToolbar({
                 <DropdownMenuItem
                   key={option}
                   onClick={() => onSortChange(option)}
-                  className={cn(sort === option && "bg-accent font-medium text-accent-foreground")}
+                  aria-current={sort === option ? "true" : undefined}
+                  className={cn(sort === option && "bg-muted font-medium")}
                 >
                   {sortLabels[option]}
                 </DropdownMenuItem>
@@ -164,7 +165,7 @@ export function LibraryToolbar({
           </DropdownMenu>
 
           <div
-            className="flex h-8 min-h-0 items-center rounded-md border border-border bg-surface p-0.5 box-border md:h-11 lg:h-9"
+            className="box-border flex h-8 min-h-0 items-center rounded-md border border-border bg-surface p-0.5 md:h-11 lg:h-9"
             role="group"
             aria-label="Layout view"
           >
@@ -174,9 +175,9 @@ export function LibraryToolbar({
               aria-pressed={view === "grid"}
               onClick={() => onViewChange("grid")}
               className={cn(
-                "flex h-full aspect-square min-h-0 min-w-0 p-1 items-center justify-center rounded-sm text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "flex aspect-square h-full min-h-0 min-w-0 items-center justify-center rounded-sm p-1 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
                 view === "grid"
-                  ? "bg-accent text-accent-foreground font-medium"
+                  ? "bg-accent font-medium text-accent-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
@@ -188,9 +189,9 @@ export function LibraryToolbar({
               aria-pressed={view === "list"}
               onClick={() => onViewChange("list")}
               className={cn(
-                "flex h-full aspect-square min-h-0 min-w-0 p-1 items-center justify-center rounded-sm text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "flex aspect-square h-full min-h-0 min-w-0 items-center justify-center rounded-sm p-1 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
                 view === "list"
-                  ? "bg-accent text-accent-foreground font-medium"
+                  ? "bg-accent font-medium text-accent-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
@@ -199,7 +200,7 @@ export function LibraryToolbar({
           </div>
         </div>
 
-        <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1 sm:w-auto">
+        <div className="flex w-full max-w-full min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto overscroll-x-contain py-1 sm:order-1 sm:w-auto [&::-webkit-scrollbar]:hidden">
           {filterTabs.map((tab) => {
             const active = statusFilter === tab.id;
             return (
@@ -209,7 +210,7 @@ export function LibraryToolbar({
                 onClick={() => onStatusFilterChange(tab.id)}
                 aria-pressed={active}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap",
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   active
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground",
@@ -218,8 +219,10 @@ export function LibraryToolbar({
                 <span>{tab.label}</span>
                 <span
                   className={cn(
-                    "rounded-full px-1.5 py-0.2 text-[10px] tabular-nums",
-                    active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-border text-muted-foreground",
+                    "py-0.2 rounded-full px-1.5 text-[10px] tabular-nums",
+                    active
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-border text-muted-foreground",
                   )}
                 >
                   {tab.count}
@@ -246,9 +249,7 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
   const actionLabel = ready ? "Open workspace" : failed ? "Review issue" : "View progress";
 
   return (
-    <article
-      className="group relative flex min-w-0 flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-all duration-200 hover:border-primary/40 hover:bg-muted/20 sm:p-5"
-    >
+    <article className="group relative flex min-w-0 flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-all duration-200 hover:border-primary/40 hover:bg-muted/20 sm:p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -275,7 +276,7 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
                 <a
                   href={`/api/materials/${encodeURIComponent(material.id)}/file`}
                   download
-                  className="flex w-full items-center gap-2 cursor-pointer"
+                  className="flex w-full cursor-pointer items-center gap-2"
                 >
                   <DownloadSimple className="size-4 text-primary" aria-hidden="true" />
                   <span>Download file</span>
@@ -286,7 +287,7 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setConfirmDelete(true)}
-                    className="flex items-center gap-2 text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
+                    className="flex cursor-pointer items-center gap-2 text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
                     <Trash className="size-4" aria-hidden="true" />
                     <span>Delete lecture</span>
@@ -297,32 +298,39 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
           </DropdownMenu>
         </div>
 
-        <h3 className="mt-3.5 text-base font-medium leading-snug tracking-tight sm:text-lg">
+        <h3 className="mt-3.5 text-base leading-snug font-medium tracking-tight sm:text-lg">
           <Link
             href={`/library/${encodeURIComponent(material.id)}`}
-            className="line-clamp-2 wrap-anywhere text-foreground outline-none transition-colors group-hover:text-primary focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="line-clamp-2 wrap-anywhere text-foreground transition-colors outline-none group-hover:text-primary focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             {material.title}
           </Link>
         </h3>
 
-        <p className="mt-1 line-clamp-1 wrap-anywhere text-xs text-muted-foreground" title={material.fileName}>
+        <p
+          className="mt-1 line-clamp-1 text-xs wrap-anywhere text-muted-foreground"
+          title={material.fileName}
+        >
           {material.fileName}
         </p>
 
         <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
           <span>{formatBytes(material.fileSize)}</span>
           <span aria-hidden="true">·</span>
-          <span>Added <FormatDate value={material.createdAt} /></span>
+          <span>
+            Added <FormatDate value={material.createdAt} />
+          </span>
         </div>
 
         {failed ? (
-          <p className="mt-2 text-xs text-destructive flex items-center gap-1.5">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-destructive">
             <WarningCircle className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{material.errorMessage ?? "Processing couldn't complete."}</span>
+            <span className="truncate">
+              {material.errorMessage ?? "Processing couldn't complete."}
+            </span>
           </p>
         ) : !ready ? (
-          <p className="mt-2 text-xs text-warning flex items-center gap-1.5">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-warning">
             <Clock className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
             <span>Analyzing content & topics…</span>
           </p>
@@ -332,7 +340,7 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
       <div className="mt-5 border-t border-border pt-3.5">
         {confirmDelete ? (
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-destructive font-medium">Delete lecture?</span>
+            <span className="text-xs font-medium text-destructive">Delete lecture?</span>
             <div className="flex items-center gap-1.5">
               <Button
                 variant="ghost"
@@ -367,7 +375,10 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
             >
               <Link href={`/library/${encodeURIComponent(material.id)}`}>
                 <span>{actionLabel}</span>
-                <ArrowRight className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                <ArrowRight
+                  className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </Link>
             </Button>
 
@@ -399,9 +410,7 @@ export function MaterialListRow({ material, onDelete, isDeleting }: MaterialCard
   const actionLabel = ready ? "Study" : failed ? "Review" : "Progress";
 
   return (
-    <div
-      className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5 transition-all hover:border-primary/40 hover:bg-muted/20 sm:px-4 sm:py-3"
-    >
+    <div className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5 transition-all hover:border-primary/40 hover:bg-muted/20 sm:px-4 sm:py-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
           <FileText className="size-5" aria-hidden="true" />
@@ -411,26 +420,28 @@ export function MaterialListRow({ material, onDelete, isDeleting }: MaterialCard
             <h3 className="truncate text-sm font-medium sm:text-base">
               <Link
                 href={`/library/${encodeURIComponent(material.id)}`}
-                className="text-foreground outline-none transition-colors group-hover:text-primary focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
+                className="text-foreground transition-colors outline-none group-hover:text-primary focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {material.title}
               </Link>
             </h3>
-            <span className="hidden sm:inline-flex rounded bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground">
+            <span className="py-0.2 hidden rounded bg-muted px-1.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
               {material.fileType.toUpperCase()}
             </span>
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <span className="truncate max-w-44">{material.fileName}</span>
+            <span className="max-w-44 truncate">{material.fileName}</span>
             <span aria-hidden="true">·</span>
             <span>{formatBytes(material.fileSize)}</span>
             <span aria-hidden="true">·</span>
-            <span><FormatDate value={material.createdAt} /></span>
+            <span>
+              <FormatDate value={material.createdAt} />
+            </span>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3 max-sm:w-full max-sm:justify-between">
+      <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:gap-3">
         <MaterialStatus status={material.status} />
 
         {confirmDelete ? (
@@ -501,9 +512,9 @@ export function MaterialListRow({ material, onDelete, isDeleting }: MaterialCard
                 <DropdownMenuContent align="end" className="w-40">
                   <DropdownMenuItem
                     onClick={() => setConfirmDelete(true)}
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
+                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
-                    <Trash className="size-4 mr-2" aria-hidden="true" />
+                    <Trash className="mr-2 size-4" aria-hidden="true" />
                     <span>Delete</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -524,11 +535,12 @@ export function LibraryEmptyHero({ uploadSlot }: { uploadSlot?: React.ReactNode 
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
             <FolderSimple className="size-4" aria-hidden="true" /> Start your study library
           </span>
-          <h2 className="mt-2 text-xl font-medium leading-7 tracking-tight sm:text-2xl sm:leading-8">
+          <h2 className="mt-2 text-xl leading-7 font-medium tracking-tight sm:text-2xl sm:leading-8">
             Upload your lecture notes
           </h2>
           <p className="mt-2 max-w-md text-sm leading-5 text-muted-foreground">
-            Drop in PDF slides, lecture notes, or DOCX handouts. Sivva extracts concepts, creates structured study guides, and lets you ask grounded questions.
+            Drop in PDF slides, lecture notes, or DOCX handouts. Sivva extracts concepts, creates
+            structured study guides, and lets you ask grounded questions.
           </p>
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -578,18 +590,18 @@ export function LibrarySkeleton({ view = "grid" }: { view?: "grid" | "list" }) {
     <div className="min-w-0 space-y-4" role="status" aria-label="Loading library notes">
       <div className="min-w-0 space-y-3 sm:space-y-4">
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 min-w-0 flex-1 sm:max-w-md">
-            <Skeleton className="h-11 md:h-9 w-full rounded-md" />
-            <Skeleton className="size-11 sm:hidden rounded-md shrink-0" />
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
+            <Skeleton className="h-11 w-full rounded-md md:h-9" />
+            <Skeleton className="size-11 shrink-0 rounded-md sm:hidden" />
           </div>
           <div className="flex min-w-0 items-center justify-end gap-2">
             <Skeleton className="h-8 w-24 rounded-md" />
             <Skeleton className="h-8 w-14 rounded-md" />
-            <Skeleton className="hidden sm:block h-9 w-32 rounded-md" />
+            <Skeleton className="hidden h-9 w-32 rounded-md sm:block" />
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto">
+          <div className="flex w-full max-w-full min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto overscroll-x-contain py-1 sm:w-auto [&::-webkit-scrollbar]:hidden">
             <Skeleton className="h-6 w-20 shrink-0 rounded-full" />
             <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
             <Skeleton className="h-6 w-24 shrink-0 rounded-full" />
@@ -602,7 +614,10 @@ export function LibrarySkeleton({ view = "grid" }: { view?: "grid" | "list" }) {
       {view === "grid" ? (
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="flex min-h-56 flex-col justify-between rounded-xl border border-border bg-surface p-5">
+            <div
+              key={index}
+              className="flex min-h-56 flex-col justify-between rounded-xl border border-border bg-surface p-5"
+            >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Skeleton className="h-5 w-16 rounded-md" />
@@ -621,7 +636,10 @@ export function LibrarySkeleton({ view = "grid" }: { view?: "grid" | "list" }) {
       ) : (
         <div className="space-y-2.5">
           {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5">
+            <div
+              key={index}
+              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5"
+            >
               <div className="flex min-w-0 items-center gap-3">
                 <Skeleton className="size-10 shrink-0 rounded-lg" />
                 <div className="min-w-0 space-y-2">
