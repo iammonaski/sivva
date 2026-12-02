@@ -5,14 +5,18 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
-  CalendarBlank,
+  CaretRight,
   DotsThree,
   DownloadSimple,
   FileDoc,
   FilePdf,
+  FileText,
+  FolderSimple,
   Trash,
 } from "@phosphor-icons/react";
-import { trpc } from "@/lib/trpc/client";
+import { NotificationsPopover } from "@/components/layout/notifications-popover";
+import { LatticeLoader } from "@/components/shared/lattice-loader";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,9 +28,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/components/ui/toast";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,191 +35,502 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { DocumentAnalysis } from "@/features/analysis/components/document-analysis";
-import { UploadDocument } from "./upload-document";
-import { studyTabSchema } from "../schemas/material";
+import { trpc } from "@/lib/trpc/client";
+import { cn } from "@/lib/utils";
+import {
+  readStudyLocation,
+  updateStudyLocation,
+  type NotesSection,
+  type SourceReference,
+} from "../client/study-location";
+import { MaterialMobileNavigation, MaterialNavigation } from "./material-navigation";
+import { MaterialSource } from "./material-source";
 import { MaterialStatus } from "./material-status";
+import { MaterialTutor, useDockedTutor } from "./material-tutor";
+import { fileTypeSchema } from "../schemas/material";
+import { UploadDocument } from "./upload-document";
+
+const processingStatuses = new Set(["pending", "processing", "extracted", "analyzing"]);
 
 export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const router = useRouter();
   const utils = trpc.useUtils();
+  const location = readStudyLocation(useSearchParams());
+  const docked = useDockedTutor();
+  const [tutorPreference, setTutorPreference] = useState<boolean | null>(null);
+  const [suggestion, setSuggestion] = useState<{ text: string } | null>(null);
   const [startedAfterProcessing, setStartedAfterProcessing] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [enteredReady, setEnteredReady] = useState<boolean | null>(null);
   const material = trpc.material.getById.useQuery({ id: materialId });
-  const params = useSearchParams();
-  const tab = studyTabSchema.catch("overview").parse(params.get("tab"));
-  const requestedTopic = params.get("topic");
-  const topicId =
-    tab === "topics" && requestedTopic && requestedTopic.length <= 200
-      ? requestedTopic
-      : null;
+  const sourceFileType = fileTypeSchema.safeParse(material.data?.fileType).data;
+  const status = trpc.material.getStatus.useQuery(
+    { id: materialId },
+    {
+      enabled:
+        !!material.data && (enteredReady === false || processingStatuses.has(material.data.status)),
+      refetchInterval: (query) =>
+        processingStatuses.has(query.state.data?.status ?? "processing") ? 2000 : false,
+    },
+  );
+  const currentStatus = status.data?.status ?? material.data?.status;
+  const processing = !!currentStatus && processingStatuses.has(currentStatus);
+  // Remember whether this visit began before processing finished, even if the query later refreshes.
+  if (enteredReady === null && material.data) setEnteredReady(material.data.status === "ready");
+  const isHandoff = enteredReady === false && currentStatus === "ready" && !startedAfterProcessing;
+  const ready = currentStatus === "ready" && !isHandoff;
+  const tutorOpen = ready && (tutorPreference ?? (location.legacyAsk || !!location.chatId));
+  const mobileTutor = tutorOpen && !docked;
+
+  const topics = trpc.analysis.getTopics.useQuery({ id: materialId }, { enabled: ready });
   const lastRecorded = useRef<string | null>(null);
-  const [confirmedTopic, setConfirmedTopic] = useState<
-    string | null | undefined
-  >(undefined);
+  const [confirmedTopic, setConfirmedTopic] = useState<string | undefined>();
+  const savedTopic = confirmedTopic ?? material.data?.lastTopicId ?? null;
+  const requestedTopic = topics.data?.find(({ id }) => id === location.topic)?.id;
+  const selectedTopic =
+    location.section === "topics"
+      ? (requestedTopic ??
+        topics.data?.find(({ id }) => id === savedTopic)?.id ??
+        topics.data?.[0]?.id ??
+        null)
+      : (requestedTopic ?? null);
+  const positionTopic = location.section === "topics" ? selectedTopic : null;
   const save = trpc.material.markOpened.useMutation({
     retry: 1,
     scope: { id: "record-study-position" },
     onSuccess: (stored) => {
-      setConfirmedTopic(stored.topicId);
+      if (stored.topicId) setConfirmedTopic(stored.topicId);
       void utils.dashboard.getStats.invalidate();
     },
   });
   const { mutate: markOpened } = save;
-  const status = trpc.material.getStatus.useQuery(
-    { id: materialId },
-    {
-      refetchInterval: (query) =>
-        ["pending", "processing", "extracted", "analyzing"].includes(
-          query.state.data?.status ?? "processing",
-        )
-          ? 2000
-          : false,
-    },
-  );
-  const currentStatus = status.data?.status ?? material.data?.status;
-  const [enteredReady, setEnteredReady] = useState<boolean | null>(null);
-  const initialStatus = material.data?.status;
+  const { section, source, legacyAsk } = location;
+  const hasTopicData = !!topics.data;
+  const hadSavedTopic = !!material.data?.lastTopicId;
   useEffect(() => {
-    if (enteredReady === null && initialStatus)
-      setEnteredReady(initialStatus === "ready");
-  }, [enteredReady, initialStatus]);
-  const openedId = currentStatus === "ready" ? material.data?.id : undefined;
-  useEffect(() => {
-    if (!openedId || (!enteredReady && !startedAfterProcessing)) return;
-    const position = JSON.stringify([openedId, tab, topicId]);
+    if (
+      !ready ||
+      source ||
+      (!enteredReady && !startedAfterProcessing) ||
+      (section === "topics" && !hasTopicData)
+    )
+      return;
+    if (lastRecorded.current === null && section === "overview" && hadSavedTopic && !legacyAsk)
+      return;
+    const tab = legacyAsk ? "ask" : section;
+    const position = JSON.stringify([tab, positionTopic]);
     if (lastRecorded.current === position) return;
     lastRecorded.current = position;
-    markOpened({ id: openedId, tab, topicId });
-  }, [openedId, markOpened, tab, topicId, enteredReady, startedAfterProcessing]);
+    markOpened({ id: materialId, tab, topicId: positionTopic });
+  }, [
+    ready,
+    source,
+    section,
+    positionTopic,
+    materialId,
+    markOpened,
+    enteredReady,
+    startedAfterProcessing,
+    hasTopicData,
+    hadSavedTopic,
+    legacyAsk,
+  ]);
+  const saveFailed =
+    save.isError &&
+    save.variables?.tab === (legacyAsk ? "ask" : section) &&
+    save.variables?.topicId === positionTopic;
+  const retrySave = () =>
+    markOpened({ id: materialId, tab: legacyAsk ? "ask" : section, topicId: positionTopic });
 
   const deletion = trpc.material.delete.useMutation({
     onSuccess: () => {
       toast.success("Document deleted", {
-        description:
-          "The document and its study data have been permanently removed.",
+        description: "The document and its study data have been permanently removed.",
       });
       void utils.material.list.invalidate();
       void utils.dashboard.invalidate();
       router.push("/library");
     },
-    onError: (error) => {
-      toast.error("Couldn't delete the document", {
-        description: error.message,
-      });
-    },
+    onError: (error) => toast.error("Couldn't delete the document", { description: error.message }),
   });
 
-  if (material.isLoading)
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-2/3" />
-        <Skeleton className="h-52 w-full" />
-      </div>
-    );
-  if (material.error || !material.data)
-    return (
-      <div role="alert" className="space-y-4">
-        <p className="text-destructive">
-          {material.error?.message ?? "Material not found."}
-        </p>
-        <Link href="/library" className="text-primary underline">
-          Return to library
-        </Link>
-      </div>
-    );
+  const main = useRef<HTMLElement>(null);
+  const notesScroll = useRef<HTMLDivElement>(null);
+  const sourceScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    notesScroll.current?.scrollTo({ top: 0 });
+  }, [section, selectedTopic]);
+  useEffect(() => {
+    sourceScroll.current?.scrollTo({ top: 0 });
+  }, [location.page]);
 
-  const processing = ["pending", "processing", "extracted", "analyzing"].includes(
-    currentStatus ?? "",
-  );
-  const error = status.data?.errorMessage ?? material.data.errorMessage;
-  const currentSave =
-    save.variables?.id === materialId &&
-    save.variables.tab === tab &&
-    save.variables.topicId === topicId;
-  const retryPosition = () => markOpened({ id: materialId, tab, topicId });
-  const isHandoff =
-    enteredReady === false && currentStatus === "ready" && !startedAfterProcessing;
+  function navigate(change: Parameters<typeof updateStudyLocation>[1], replace = false) {
+    const url = new URL(window.location.href);
+    const before = url.href;
+    updateStudyLocation(url.searchParams, change);
+    if (before !== url.href) window.history[replace ? "replaceState" : "pushState"](null, "", url);
+  }
+  function selectSection(nextSection: NotesSection, topic?: string) {
+    const nextTopic =
+      nextSection === "topics"
+        ? (topic ?? selectedTopic ?? savedTopic ?? topics.data?.[0]?.id)
+        : topic;
+    navigate({ view: "notes", section: nextSection, topic: nextTopic });
+  }
+  function viewSource(reference?: SourceReference) {
+    navigate({ view: "source", reference });
+    if (reference && mobileTutor) setTutorPreference(false);
+    if (reference) requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
+  }
 
-  const FileIcon = material.data.fileType === "pdf" ? FilePdf : FileDoc;
-  const fileSize = `${(material.data.fileSize / 1024 / 1024).toFixed(2)} MB`;
-  const uploadedDate = new Date(material.data.createdAt).toLocaleDateString(
-    undefined,
-    { month: "short", day: "numeric", year: "numeric" },
+  const navigation = {
+    current: section,
+    source,
+    ready,
+    selectedTopic,
+    topics: topics.data,
+    loadingTopics: topics.isLoading,
+    onSelect: selectSection,
+  };
+  const documentOptions = material.data && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Document options"
+          className="text-muted-foreground"
+        >
+          <DotsThree weight="bold" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <div className="px-2 py-1.5">
+          <p className="text-xs font-medium wrap-anywhere">{material.data.fileName}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {(material.data.fileSize / (1024 * 1024)).toFixed(2)} MB
+          </p>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href={`/api/materials/${encodeURIComponent(materialId)}/file`} download>
+            <DownloadSimple aria-hidden="true" />
+            Download original
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={deletion.isPending}
+          onSelect={() => setConfirmDeleteOpen(true)}
+        >
+          <Trash aria-hidden="true" />
+          Delete document
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <span className="sr-only" role="status" aria-atomic="true">
-        {isHandoff ? "Your lecture is ready to study." : ""}
-      </span>
-
-      <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-4 sm:gap-x-5">
-        <span className="relative grid size-14 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground sm:size-[5.25rem] sm:rounded-xl" aria-hidden="true">
-          <FileIcon className="size-8 sm:size-11" weight="duotone" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-[2rem]">
-            {material.data.title}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:text-sm">
-            <MaterialStatus status={currentStatus ?? material.data.status} />
-            <span>{material.data.fileType.toUpperCase()}</span>
-            <span className="hidden sm:inline">{fileSize}</span>
-            <span className="hidden items-center gap-1.5 sm:inline-flex">
-              <CalendarBlank className="size-4" aria-hidden="true" />
-              <time dateTime={new Date(material.data.createdAt).toISOString()}>{uploadedDate}</time>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:self-start sm:pt-1">
-          <Button asChild variant="outline">
-            <a href={`/api/materials/${encodeURIComponent(materialId)}/file`} download aria-label="Download original file">
-              <DownloadSimple aria-hidden="true" />
-              Download
-            </a>
-          </Button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="More options">
-                <DotsThree weight="bold" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
-              <div className="px-3 py-2.5">
-                <p className="max-w-48 wrap-anywhere text-xs font-medium text-foreground">
-                  {material.data.fileName}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {fileSize} &middot; {uploadedDate}
-                </p>
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={deletion.isPending}
-                onSelect={() => setConfirmDeleteOpen(true)}
+    <div data-material-workspace className="flex h-dvh min-h-0 overflow-hidden bg-background">
+      <div inert={mobileTutor} className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
+        <a
+          href="#main-content"
+          className="sr-only z-50 rounded-md bg-primary p-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+        >
+          Skip to content
+        </a>
+        <MaterialNavigation {...navigation} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          ref={main}
+          className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface outline-none dark:bg-background"
+        >
+          <header
+            aria-label="Study workspace"
+            className="grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-b border-border px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 sm:gap-3 sm:px-5"
+          >
+            <div className="flex min-w-0 items-center sm:gap-1">
+              <MaterialMobileNavigation {...navigation} />
+              <nav aria-label="Breadcrumb" className="min-w-0">
+                <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+                  <li className="shrink-0">
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground sm:w-auto sm:px-2"
+                    >
+                      <Link href="/library" aria-label="Library">
+                        <FolderSimple aria-hidden="true" />
+                        <span className="hidden sm:inline">Library</span>
+                      </Link>
+                    </Button>
+                  </li>
+                  {material.data && (
+                    <li
+                      aria-current="page"
+                      className="sr-only min-w-0 items-center gap-1.5 min-[420px]:not-sr-only min-[420px]:flex"
+                    >
+                      <CaretRight
+                        className="size-3 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-medium" title={material.data.title}>
+                        {material.data.title}
+                      </span>
+                    </li>
+                  )}
+                </ol>
+              </nav>
+            </div>
+            <div className="justify-self-center">
+              {material.data && !material.error && (
+                <div
+                  role="group"
+                  aria-label="Document view"
+                  className="flex gap-0.5 rounded-lg bg-muted/65 p-0.5"
+                >
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Study notes"
+                    title="Study notes"
+                    aria-pressed={!source}
+                    onClick={() => navigate({ view: "notes" })}
+                    className={cn(
+                      "min-w-11 gap-1.5 px-1.5 sm:px-2.5",
+                      !source
+                        ? "bg-surface text-foreground hover:bg-surface"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    <BookOpen className="min-[360px]:hidden sm:block" aria-hidden="true" />
+                    <span className="hidden min-[360px]:inline sm:hidden">Notes</span>
+                    <span className="hidden sm:inline">Study notes</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Source"
+                    title="Source"
+                    aria-pressed={source}
+                    onClick={() => viewSource()}
+                    className={cn(
+                      "min-w-11 gap-1.5 px-1.5 sm:px-2.5",
+                      source
+                        ? "bg-surface text-foreground hover:bg-surface"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    <FileText className="min-[360px]:hidden sm:block" aria-hidden="true" />
+                    <span className="hidden min-[360px]:inline">Source</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-self-end sm:gap-1">
+              <NotificationsPopover />
+              <ThemeToggle />
+            </div>
+          </header>
+          {material.isLoading ? (
+            <div
+              className="mx-auto w-full max-w-3xl space-y-5 px-5 py-10 sm:px-10"
+              aria-label="Loading document"
+              aria-busy="true"
+            >
+              <Skeleton className="size-12" />
+              <Skeleton className="h-9 w-2/3" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          ) : material.error || !material.data ? (
+            <div role="alert" className="mx-auto w-full max-w-3xl space-y-3 px-5 py-10 sm:px-10">
+              <h1 className="text-2xl font-medium tracking-tight">
+                The document couldn’t be opened
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {material.error?.message ?? "Document not found."}
+              </p>
+              {material.error?.data?.code !== "NOT_FOUND" && (
+                <Button variant="outline" onClick={() => void material.refetch()}>
+                  Try again
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div
+                ref={notesScroll}
+                hidden={source}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
               >
-                <Trash size={15} aria-hidden="true" />
-                Delete document
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-
+                <div className="mx-auto w-full max-w-[49rem] px-5 pt-8 pb-24 sm:px-9 sm:pt-12 lg:px-12 lg:pt-14">
+                  <div className="mb-7 border-b border-border pb-6 sm:mb-9 sm:pb-7">
+                    <div className="mb-4 flex items-start justify-between gap-3">
+                      <span
+                        className="grid size-12 place-items-center rounded-lg bg-accent text-accent-foreground"
+                        aria-hidden="true"
+                      >
+                        {material.data.fileType === "pdf" ? (
+                          <FilePdf className="size-7" weight="duotone" />
+                        ) : (
+                          <FileDoc className="size-7" weight="duotone" />
+                        )}
+                      </span>
+                      {documentOptions}
+                    </div>
+                    <h1 className="text-[1.75rem] leading-tight font-medium tracking-tight wrap-anywhere sm:text-[2rem]">
+                      {material.data.title}
+                    </h1>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                      <span>{material.data.fileType.toUpperCase()}</span>
+                      <time dateTime={new Date(material.data.createdAt).toISOString()}>
+                        {new Date(material.data.createdAt).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </time>
+                      {!ready && <MaterialStatus status={currentStatus ?? material.data.status} />}
+                    </div>
+                  </div>
+                  {status.error && (
+                    <p role="alert" className="mb-4 text-sm text-destructive">
+                      {status.error.message}
+                    </p>
+                  )}
+                  {processing ? (
+                    <section aria-busy="true" aria-live="polite" className="space-y-4">
+                      <h2 className="text-xl font-medium">Preparing your study notes</h2>
+                      <LatticeLoader
+                        status="working"
+                        label={
+                          currentStatus === "extracted" || currentStatus === "analyzing"
+                            ? "Generating study notes"
+                            : "Extracting text"
+                        }
+                        cellSize={4}
+                        gap={1.5}
+                        fontSize={13}
+                        className="text-muted-foreground"
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        {currentStatus === "extracted" || currentStatus === "analyzing"
+                          ? "Generating your overview, topics, and study guide."
+                          : "Extracting readable text from your document."}{" "}
+                        You can open Source in the meantime.
+                      </p>
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-3/4" />
+                    </section>
+                  ) : currentStatus === "error" ? (
+                    <section className="space-y-3" role="alert">
+                      <h2 className="text-xl font-medium">Study notes aren’t available</h2>
+                      <p className="text-sm leading-6 text-muted-foreground">
+                        {status.data?.errorMessage ??
+                          material.data.errorMessage ??
+                          "Try uploading another copy of the document."}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" onClick={() => viewSource()}>
+                          View source
+                        </Button>
+                        <UploadDocument label="Upload a new copy" variant="outline" />
+                      </div>
+                    </section>
+                  ) : isHandoff ? (
+                    <section className="space-y-3" aria-live="polite">
+                      <h2 className="text-xl font-medium">Your study notes are ready</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Read the overview, explore the topics, or ask about your notes.
+                      </p>
+                      <Button onClick={() => setStartedAfterProcessing(true)}>
+                        Start studying
+                      </Button>
+                    </section>
+                  ) : (
+                    ready && (
+                      <DocumentAnalysis
+                        materialId={materialId}
+                        section={section}
+                        selectedTopicId={selectedTopic}
+                        savedTopicId={savedTopic}
+                        topicsQuery={topics}
+                        saveFailed={saveFailed}
+                        retrySave={retrySave}
+                        onTopic={(topic) => selectSection("topics", topic)}
+                        onResources={(topic) => selectSection("resources", topic)}
+                        onAsk={(text) => {
+                          setSuggestion({ text });
+                          setTutorPreference(true);
+                        }}
+                      />
+                    )
+                  )}
+                </div>
+              </div>
+              {source && (
+                <div
+                  ref={sourceScroll}
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+                >
+                  <div
+                    className={cn(
+                      "mx-auto w-full px-5 pt-8 pb-24 sm:px-9 sm:pt-10",
+                      material.data.fileType === "pdf" ? "max-w-[64rem]" : "max-w-[49rem] lg:px-12",
+                    )}
+                  >
+                    <div className="mb-5 flex items-start justify-between gap-3">
+                      <h1 className="min-w-0 text-2xl font-medium tracking-tight wrap-anywhere">
+                        {material.data.title}
+                      </h1>
+                      {documentOptions}
+                    </div>
+                    {sourceFileType ? (
+                      <MaterialSource
+                        materialId={materialId}
+                        fileType={sourceFileType}
+                        page={location.page}
+                        heading={location.heading}
+                        onPage={(page) => navigate({ view: "source", reference: { page } }, true)}
+                      />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        A preview isn’t available for this file format. Use Document options to
+                        download the original.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+      {ready && (
+        <MaterialTutor
+          materialId={materialId}
+          linkedChatId={location.chatId}
+          docked={docked}
+          open={tutorOpen}
+          suggestion={suggestion}
+          setOpen={setTutorPreference}
+          onSource={viewSource}
+        />
+      )}
       <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this document?</AlertDialogTitle>
             <AlertDialogDescription>
-              <span className="font-medium text-foreground wrap-anywhere">
-                {material.data.title}
+              <span className="font-medium wrap-anywhere text-foreground">
+                {material.data?.title}
               </span>{" "}
-              and all of its study data will be permanently removed. This
-              cannot be undone.
+              and all of its study data will be permanently removed. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -233,98 +545,6 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* ── Status alerts ── */}
-      {currentSave &&
-        save.isError &&
-        (!topicId || tab !== "topics") && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-3 text-sm"
-          >
-            Your study position couldn&apos;t be saved.
-            <Button size="sm" variant="outline" onClick={retryPosition}>
-              Retry save
-            </Button>
-          </div>
-        )}
-      {status.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {status.error.message}
-        </p>
-      )}
-
-      {/* ── Main content area ── */}
-      {processing ? (
-        <section
-          className="space-y-4 rounded-xl border border-border bg-surface p-6"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          <h2 className="text-lg font-medium">Preparing your document</h2>
-          <p className="text-sm text-muted-foreground">
-            {["extracted", "analyzing"].includes(currentStatus ?? "")
-              ? "Generating your overview, topics, and study guide."
-              : "Extracting readable text and preserving source sections."}
-          </p>
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-24 w-full" />
-        </section>
-      ) : currentStatus === "error" ? (
-        <section
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-surface p-6"
-        >
-          <h2 className="font-semibold text-destructive">
-            Document processing failed
-          </h2>
-          <p className="mt-2 text-sm">{error ?? "Try another copy of the lecture notes."}</p>
-          <UploadDocument
-            className="mt-4"
-            label="Upload a replacement"
-            variant="outline"
-          />
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            The new copy opens in its own workspace. This document stays in your
-            library.
-          </p>
-        </section>
-      ) : currentStatus === "ready" ? (
-        isHandoff ? (
-          <section className="space-y-4 rounded-xl border border-primary/20 bg-accent/60 p-6">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-lg bg-primary/10">
-                <BookOpen
-                  className="size-5 text-primary"
-                  aria-hidden="true"
-                />
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold">Your lecture is ready</h2>
-                <p className="text-sm text-foreground/70">
-                  Open the overview, explore topics, or ask a question.
-                </p>
-              </div>
-            </div>
-            <Button onClick={() => setStartedAfterProcessing(true)}>
-              Start studying
-            </Button>
-          </section>
-        ) : (
-          <DocumentAnalysis
-            key={materialId}
-            materialId={materialId}
-            savedTopic={
-              confirmedTopic === undefined
-                ? material.data.lastTopicId
-                : confirmedTopic
-            }
-            savingTopic={currentSave && save.isPending ? topicId : null}
-            failedTopic={currentSave && save.isError ? topicId : null}
-            onRetryPosition={retryPosition}
-          />
-        )
-      ) : null}
     </div>
   );
 }

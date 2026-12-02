@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+build
+coverage
+drizzle
+public
+design
+bun.lock
+next-env.d.ts
+tsconfig.tsbuildinfo
+*.docx
+# Auto-managed by next dev / tooling
+AGENTS.md
+.claude
+.mcp.json

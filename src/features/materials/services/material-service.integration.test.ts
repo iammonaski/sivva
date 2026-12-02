@@ -3,8 +3,15 @@ import { transport } from "../../../../mocks/transport";
 import { tutorProvider, resetTutorProvider } from "../../../../mocks/gemini-tutor";
 import { createTutorAnswer } from "../../../../mocks/tutor-fixtures";
 import { POST as tutorPOST } from "@/app/api/materials/[materialId]/tutor/stream/route";
-import { retrieveSources, MAX_CONTEXT_CHARACTERS } from "@/features/tutor/services/retrieval-service";
-import { getConversation, listConversations, prepareTutorTurn } from "@/features/tutor/services/tutor-service";
+import {
+  retrieveSources,
+  MAX_CONTEXT_CHARACTERS,
+} from "@/features/tutor/services/retrieval-service";
+import {
+  getConversation,
+  listConversations,
+  prepareTutorTurn,
+} from "@/features/tutor/services/tutor-service";
 import { TutorError } from "@/features/tutor/tutor-error";
 import { tutorRouter } from "@/server/trpc/routers/tutor-router";
 import { tutorEventSchema } from "@/features/tutor/schemas/tutor";
@@ -12,7 +19,12 @@ import { conversations } from "@/lib/db/schema/conversations";
 import { gemini, resetGemini } from "../../../../mocks/gemini";
 import { createAnalysis } from "../../../../mocks/analysis-fixtures";
 import { createCallerContext } from "../../../../mocks/trpc-context";
-import { analyzeDocument, getOverview, getStudyGuide, getTopics } from "@/features/analysis/services/analysis-service";
+import {
+  analyzeDocument,
+  getOverview,
+  getStudyGuide,
+  getTopics,
+} from "@/features/analysis/services/analysis-service";
 import { AnalysisError } from "@/features/analysis/analysis-error";
 import { analysisRouter } from "@/server/trpc/routers/analysis.router";
 import { appRouter } from "@/server/trpc/routers/_app";
@@ -21,6 +33,7 @@ import { mockOpenAlexResponse, openAlexFetch } from "../../../../mocks/openalex"
 import { getDashboardStats, searchLectures } from "@/features/dashboard/services/dashboard.service";
 import { POST } from "@/app/api/materials/upload/route";
 import { GET } from "@/app/api/materials/[materialId]/file/route";
+import { GET as previewGET } from "@/app/api/materials/[materialId]/preview/route";
 import { testAdminUrl, testDatabaseName } from "../../../../mocks/test-env";
 import { createDocx, createPdf, createUploadFile } from "../../../../mocks/document-fixtures";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +42,14 @@ import pg from "pg";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { chunks, documents, materials, studyGuides, topics, user } from "@/lib/db/schema";
-import { createMaterial, deleteMaterial, getMaterialById, getMaterialDownloadUrl, getMaterialStatus, listUserMaterials } from "./material.service";
+import {
+  createMaterial,
+  deleteMaterial,
+  getMaterialById,
+  getMaterialDownloadUrl,
+  getMaterialStatus,
+  listUserMaterials,
+} from "./material.service";
 import { processDocument } from "@/features/documents/services/document-service";
 import { MaterialError } from "../material-error";
 
@@ -65,8 +85,14 @@ beforeEach(async () => {
   await db.delete(materials);
 });
 
-async function uploadPdf(pages = ["Photosynthesis converts light into chemical energy.", "Chlorophyll absorbs light."]) {
-  const file = createUploadFile({ buffer: createPdf({ pages }), name: "lecture.pdf", type: "application/pdf" });
+async function uploadPdf(
+  pages = ["Photosynthesis converts light into chemical energy.", "Chlorophyll absorbs light."],
+) {
+  const file = createUploadFile({
+    buffer: createPdf({ pages }),
+    name: "lecture.pdf",
+    type: "application/pdf",
+  });
   return createMaterial({ userId: owner, file });
 }
 
@@ -77,8 +103,19 @@ async function processUpload(created: Awaited<ReturnType<typeof createMaterial>>
 describe("upload and original-file HTTP handlers", () => {
   function request(origin = "http://localhost:3000") {
     const body = new FormData();
-    body.append("file", createUploadFile({ buffer: createPdf({ pages: ["HTTP upload"] }), name: "http.pdf", type: "application/pdf" }));
-    return new Request("http://localhost:3000/api/materials/upload", { method: "POST", body, headers: { origin } });
+    body.append(
+      "file",
+      createUploadFile({
+        buffer: createPdf({ pages: ["HTTP upload"] }),
+        name: "http.pdf",
+        type: "application/pdf",
+      }),
+    );
+    return new Request("http://localhost:3000/api/materials/upload", {
+      method: "POST",
+      body,
+      headers: { origin },
+    });
   }
 
   it("returns 202 before parsing, schedules processing, and serves private owner access", async () => {
@@ -93,7 +130,9 @@ describe("upload and original-file HTTP handlers", () => {
     expect((await getMaterialStatus({ id: data.materialId, userId: owner })).status).toBe("ready");
     expect(gemini.generateDocumentAnalysis).toHaveBeenCalledWith({ rawText: "HTTP upload" });
     expect(await db.select().from(studyGuides)).toHaveLength(1);
-    const original = await GET(new Request("http://localhost:3000/file"), { params: Promise.resolve({ materialId: data.materialId }) });
+    const original = await GET(new Request("http://localhost:3000/file"), {
+      params: Promise.resolve({ materialId: data.materialId }),
+    });
     expect(original.status).toBe(302);
     expect(original.headers.get("cache-control")).toBe("private, no-store");
     expect(original.headers.get("location")).toContain("example.invalid");
@@ -109,16 +148,123 @@ describe("upload and original-file HTTP handlers", () => {
     transport.createTRPCContext.mockResolvedValueOnce({ session: null });
     expect((await POST(request())).status).toBe(401);
     transport.createTRPCContext.mockResolvedValueOnce({ session: null });
-    expect((await GET(new Request("http://localhost:3000/file"), { params: Promise.resolve({ materialId: "missing" }) })).status).toBe(401);
+    expect(
+      (
+        await GET(new Request("http://localhost:3000/file"), {
+          params: Promise.resolve({ materialId: "missing" }),
+        })
+      ).status,
+    ).toBe(401);
     expect(storage.uploadOriginal).not.toHaveBeenCalled();
   });
 
   it("returns 404 for another user's original and malformed uploads return 400", async () => {
     const created = await uploadPdf();
     transport.createTRPCContext.mockResolvedValueOnce({ session: { user: { id: other } } });
-    expect((await GET(new Request("http://localhost:3000/file"), { params: Promise.resolve({ materialId: created.materialId }) })).status).toBe(404);
-    const invalid = new Request("http://localhost:3000/api/materials/upload", { method: "POST", body: "bad", headers: { origin: "http://localhost:3000", "content-type": "text/plain" } });
+    expect(
+      (
+        await GET(new Request("http://localhost:3000/file"), {
+          params: Promise.resolve({ materialId: created.materialId }),
+        })
+      ).status,
+    ).toBe(404);
+    const invalid = new Request("http://localhost:3000/api/materials/upload", {
+      method: "POST",
+      body: "bad",
+      headers: { origin: "http://localhost:3000", "content-type": "text/plain" },
+    });
     expect((await POST(invalid)).status).toBe(400);
+  });
+});
+
+describe("private source previews", () => {
+  async function preview(materialId: string) {
+    return previewGET(new Request("http://localhost:3000/preview"), {
+      params: Promise.resolve({ materialId }),
+    });
+  }
+
+  it("returns the original PDF without requiring extractable text", async () => {
+    const created = await uploadPdf([""]);
+    await processUpload(created);
+    expect((await getMaterialStatus({ id: created.materialId, userId: owner })).status).toBe(
+      "error",
+    );
+    const fetchOriginal = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(new Uint8Array(created.buffer)));
+    try {
+      const response = await preview(created.materialId);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/pdf");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(created.buffer));
+    } finally {
+      fetchOriginal.mockRestore();
+    }
+  });
+
+  it("denies PDF and Word sources before accessing storage", async () => {
+    const pdf = await uploadPdf();
+    const docx = await createMaterial({
+      userId: owner,
+      file: createUploadFile({
+        name: "notes.docx",
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        buffer: createDocx({
+          paragraphs: [{ text: "Chapter", heading: 1 }, { text: "Source text." }],
+        }),
+      }),
+    });
+    transport.createTRPCContext.mockResolvedValueOnce({ session: null });
+    expect((await preview(pdf.materialId)).status).toBe(401);
+    transport.createTRPCContext.mockResolvedValueOnce({ session: { user: { id: other } } });
+    expect((await preview(pdf.materialId)).status).toBe(404);
+    expect((await preview(docx.materialId)).status).toBe(400);
+    for (const [callerId, code] of [
+      [null, "UNAUTHORIZED"],
+      [other, "NOT_FOUND"],
+    ] as const) {
+      await expect(
+        appRouter
+          .createCaller(createCallerContext(callerId))
+          .material.getDocxSource({ id: docx.materialId }),
+      ).rejects.toMatchObject({ code });
+    }
+    expect(storage.getSignedOriginalUrl).not.toHaveBeenCalled();
+  });
+
+  it("reads Word text by heading without returning HTML or repeating headings", async () => {
+    const created = await createMaterial({
+      userId: owner,
+      file: createUploadFile({
+        name: "notes.docx",
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        buffer: createDocx({
+          paragraphs: [
+            { text: "Chapter", heading: 1 },
+            { text: "Source text." },
+            { text: "Review", heading: 2 },
+            { text: "More text." },
+          ],
+        }),
+      }),
+    });
+    const fetchOriginal = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(new Uint8Array(created.buffer)));
+    try {
+      await expect(
+        appRouter
+          .createCaller(createCallerContext(owner))
+          .material.getDocxSource({ id: created.materialId }),
+      ).resolves.toEqual([
+        { heading: "Chapter", text: "Source text." },
+        { heading: "Review", text: "More text." },
+      ]);
+    } finally {
+      fetchOriginal.mockRestore();
+    }
   });
 });
 
@@ -131,26 +277,52 @@ describe("document ingestion with real PostgreSQL and parsers", () => {
     expect(material?.status).toBe("extracted");
     expect(material).not.toHaveProperty("storageUrl");
     expect(material).not.toHaveProperty("storageId");
-    const [document] = await db.select().from(documents).where(eq(documents.materialId, created.materialId));
+    const [document] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.materialId, created.materialId));
     expect(document.pageCount).toBe(2);
     expect(document.rawText).toContain("Photosynthesis");
-    const rows = await db.select().from(chunks).where(eq(chunks.materialId, created.materialId)).orderBy(chunks.chunkIndex);
+    const rows = await db
+      .select()
+      .from(chunks)
+      .where(eq(chunks.materialId, created.materialId))
+      .orderBy(chunks.chunkIndex);
     expect(rows.map((chunk) => chunk.pageNumber)).toEqual([1, 2]);
     expect(rows.map((chunk) => chunk.chunkIndex)).toEqual([0, 1]);
     expect(rows.every((chunk) => chunk.documentId === document.id)).toBe(true);
-    const search = await db.select().from(chunks).where(and(eq(chunks.materialId, created.materialId),
-      sql`to_tsvector('english', ${chunks.content}) @@ plainto_tsquery('english', 'photosynthesis')`));
+    const search = await db
+      .select()
+      .from(chunks)
+      .where(
+        and(
+          eq(chunks.materialId, created.materialId),
+          sql`to_tsvector('english', ${chunks.content}) @@ plainto_tsquery('english', 'photosynthesis')`,
+        ),
+      );
     expect(search).toHaveLength(1);
   });
 
   it("persists DOCX headings without fabricated page citations", async () => {
-    const file = createUploadFile({ buffer: createDocx({ paragraphs: [
-      { text: "Cell biology", heading: 1 }, { text: "Cells contain organelles." },
-      { text: "Mitochondria", heading: 2 }, { text: "Mitochondria produce ATP." },
-    ] }), name: "biology.docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    const file = createUploadFile({
+      buffer: createDocx({
+        paragraphs: [
+          { text: "Cell biology", heading: 1 },
+          { text: "Cells contain organelles." },
+          { text: "Mitochondria", heading: 2 },
+          { text: "Mitochondria produce ATP." },
+        ],
+      }),
+      name: "biology.docx",
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
     const created = await createMaterial({ userId: owner, file });
     await processUpload(created);
-    const rows = await db.select().from(chunks).where(eq(chunks.materialId, created.materialId)).orderBy(chunks.chunkIndex);
+    const rows = await db
+      .select()
+      .from(chunks)
+      .where(eq(chunks.materialId, created.materialId))
+      .orderBy(chunks.chunkIndex);
     expect(rows.map((row) => row.sectionHeading)).toEqual(["Cell biology", "Mitochondria"]);
     expect(rows.every((row) => row.pageNumber === null)).toBe(true);
   });
@@ -167,7 +339,9 @@ describe("document ingestion with real PostgreSQL and parsers", () => {
     expect(storage.getSignedOriginalUrl).not.toHaveBeenCalled();
     await processUpload(created, other);
     expect(await db.select().from(documents)).toEqual([]);
-    expect((await getMaterialStatus({ id: created.materialId, userId: owner })).status).toBe("processing");
+    expect((await getMaterialStatus({ id: created.materialId, userId: owner })).status).toBe(
+      "processing",
+    );
   });
 
   it("allows only owner download and deletes storage plus cascaded document data", async () => {
@@ -185,20 +359,30 @@ describe("document ingestion with real PostgreSQL and parsers", () => {
 
   it("retains material on storage deletion failure so deletion can be retried", async () => {
     const created = await uploadPdf();
-    storage.deleteOriginal.mockRejectedValueOnce(new MaterialError("STORAGE_ERROR", "test deletion failed"));
-    await expect(deleteMaterial({ id: created.materialId, userId: owner })).rejects.toMatchObject({ code: "STORAGE_ERROR" });
+    storage.deleteOriginal.mockRejectedValueOnce(
+      new MaterialError("STORAGE_ERROR", "test deletion failed"),
+    );
+    await expect(deleteMaterial({ id: created.materialId, userId: owner })).rejects.toMatchObject({
+      code: "STORAGE_ERROR",
+    });
     expect(await getMaterialById({ id: created.materialId, userId: owner })).not.toBeNull();
   });
 
   it("compensates storage upload when material insertion fails", async () => {
-    const file = createUploadFile({ buffer: createPdf({ pages: ["Test"] }), name: "test.pdf", type: "application/pdf" });
+    const file = createUploadFile({
+      buffer: createPdf({ pages: ["Test"] }),
+      name: "test.pdf",
+      type: "application/pdf",
+    });
     await expect(createMaterial({ userId: "missing-user", file })).rejects.toThrow();
     expect(storage.deleteOriginal).toHaveBeenCalledTimes(1);
     expect(await db.select().from(materials)).toEqual([]);
   });
 
   it("does not insert a material when storage upload fails", async () => {
-    storage.uploadOriginal.mockRejectedValueOnce(new MaterialError("STORAGE_ERROR", "test upload failed"));
+    storage.uploadOriginal.mockRejectedValueOnce(
+      new MaterialError("STORAGE_ERROR", "test upload failed"),
+    );
     await expect(uploadPdf()).rejects.toMatchObject({ code: "STORAGE_ERROR" });
     expect(await db.select().from(materials)).toEqual([]);
   });
@@ -206,7 +390,10 @@ describe("document ingestion with real PostgreSQL and parsers", () => {
   it("sets useful error state for a scanned/blank PDF without partial writes", async () => {
     const created = await uploadPdf([""]);
     await processUpload(created);
-    expect(await getMaterialStatus({ id: created.materialId, userId: owner })).toMatchObject({ status: "error", errorMessage: expect.stringContaining("No readable text") });
+    expect(await getMaterialStatus({ id: created.materialId, userId: owner })).toMatchObject({
+      status: "error",
+      errorMessage: expect.stringContaining("No readable text"),
+    });
     expect(await db.select().from(documents)).toEqual([]);
     expect(await db.select().from(chunks)).toEqual([]);
   });
@@ -216,10 +403,14 @@ describe("document ingestion with real PostgreSQL and parsers", () => {
     await pool.query("ALTER TABLE chunks ADD CONSTRAINT test_reject_chunks CHECK (false)");
     try {
       await processUpload(created);
-      expect((await getMaterialStatus({ id: created.materialId, userId: owner })).status).toBe("error");
+      expect((await getMaterialStatus({ id: created.materialId, userId: owner })).status).toBe(
+        "error",
+      );
       expect(await db.select().from(documents)).toEqual([]);
       expect(await db.select().from(chunks)).toEqual([]);
-    } finally { await pool.query("ALTER TABLE chunks DROP CONSTRAINT test_reject_chunks"); }
+    } finally {
+      await pool.query("ALTER TABLE chunks DROP CONSTRAINT test_reject_chunks");
+    }
   });
 
   it("does not duplicate documents or chunks when processing is invoked twice", async () => {
@@ -239,14 +430,18 @@ async function extractedMaterial() {
 describe("AI analysis with real PostgreSQL", () => {
   it("atomically persists ordered topics and guide, clears errors, and advances extracted to ready", async () => {
     const input = await extractedMaterial();
-    await db.update(materials).set({ errorMessage: "stale message" }).where(eq(materials.id, input.id));
+    await db
+      .update(materials)
+      .set({ errorMessage: "stale message" })
+      .where(eq(materials.id, input.id));
     expect((await getMaterialStatus(input)).status).toBe("extracted");
     await analyzeDocument(input);
     expect(await getMaterialStatus(input)).toMatchObject({ status: "ready", errorMessage: null });
     expect(await getOverview(input)).toEqual({ overview: createAnalysis().studyGuide.overview });
     expect(await getStudyGuide(input)).toEqual(createAnalysis().studyGuide);
-    expect((await getTopics(input)).map(({ title, summary, order }) => ({ title, summary, order })))
-      .toEqual(createAnalysis().topics.map((topic, order) => ({ ...topic, order })));
+    expect(
+      (await getTopics(input)).map(({ title, summary, order }) => ({ title, summary, order })),
+    ).toEqual(createAnalysis().topics.map((topic, order) => ({ ...topic, order })));
     expect(gemini.generateDocumentAnalysis).toHaveBeenCalledTimes(1);
   });
 
@@ -262,7 +457,10 @@ describe("AI analysis with real PostgreSQL", () => {
 
   it("protects all service reads and generation against foreign/missing materials", async () => {
     const input = await extractedMaterial();
-    for (const forbidden of [{ ...input, userId: other }, { id: "missing", userId: owner }]) {
+    for (const forbidden of [
+      { ...input, userId: other },
+      { id: "missing", userId: owner },
+    ]) {
       await expect(getOverview(forbidden)).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(getStudyGuide(forbidden)).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(getTopics(forbidden)).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -274,48 +472,74 @@ describe("AI analysis with real PostgreSQL", () => {
 
   it("rejects invalid structured output at the service boundary without partial writes", async () => {
     const input = await extractedMaterial();
-    gemini.generateDocumentAnalysis.mockResolvedValueOnce({ topics: [], studyGuide: createAnalysis().studyGuide });
+    gemini.generateDocumentAnalysis.mockResolvedValueOnce({
+      topics: [],
+      studyGuide: createAnalysis().studyGuide,
+    });
     await analyzeDocument(input);
-    expect(await getMaterialStatus(input)).toMatchObject({ status: "error", errorMessage: expect.stringContaining("invalid study guide") });
+    expect(await getMaterialStatus(input)).toMatchObject({
+      status: "error",
+      errorMessage: expect.stringContaining("invalid study guide"),
+    });
     expect(await db.select().from(topics)).toEqual([]);
     expect(await db.select().from(studyGuides)).toEqual([]);
     expect(await db.select().from(documents)).toHaveLength(1);
     expect(await db.select().from(chunks)).toHaveLength(2);
   });
 
-  it.each(["PROVIDER_ERROR", "INVALID_OUTPUT", "INPUT_TOO_LARGE"] as const)("preserves extraction and records safe %s failures", async (code) => {
-    const input = await extractedMaterial();
-    gemini.generateDocumentAnalysis.mockRejectedValueOnce(new AnalysisError(code, "AI analysis failed. Try again later.", { cause: new Error("private document content") }));
-    await analyzeDocument(input);
-    expect(await getMaterialStatus(input)).toMatchObject({ status: "error", errorMessage: "AI analysis failed. Try again later." });
-    expect(await db.select().from(documents)).toHaveLength(1);
-    expect(await db.select().from(topics)).toEqual([]);
-    expect(await db.select().from(studyGuides)).toEqual([]);
-  });
+  it.each(["PROVIDER_ERROR", "INVALID_OUTPUT", "INPUT_TOO_LARGE"] as const)(
+    "preserves extraction and records safe %s failures",
+    async (code) => {
+      const input = await extractedMaterial();
+      gemini.generateDocumentAnalysis.mockRejectedValueOnce(
+        new AnalysisError(code, "AI analysis failed. Try again later.", {
+          cause: new Error("private document content"),
+        }),
+      );
+      await analyzeDocument(input);
+      expect(await getMaterialStatus(input)).toMatchObject({
+        status: "error",
+        errorMessage: "AI analysis failed. Try again later.",
+      });
+      expect(await db.select().from(documents)).toHaveLength(1);
+      expect(await db.select().from(topics)).toEqual([]);
+      expect(await db.select().from(studyGuides)).toEqual([]);
+    },
+  );
 
   it("rolls back replacement and ready state when guide persistence fails", async () => {
     const input = await extractedMaterial();
     // Existing rows must survive rollback, not just newly inserted topics.
-    await db.insert(topics).values({ materialId: input.id, title: "Old topic", summary: "Old summary", order: 0 });
+    await db
+      .insert(topics)
+      .values({ materialId: input.id, title: "Old topic", summary: "Old summary", order: 0 });
     await db.insert(studyGuides).values({ materialId: input.id, ...createAnalysis().studyGuide });
-    await pool.query("ALTER TABLE study_guides ADD CONSTRAINT test_reject_new_guides CHECK (false) NOT VALID");
+    await pool.query(
+      "ALTER TABLE study_guides ADD CONSTRAINT test_reject_new_guides CHECK (false) NOT VALID",
+    );
     try {
       await analyzeDocument(input);
       expect((await getMaterialStatus(input)).status).toBe("error");
       expect((await db.select().from(topics)).map((topic) => topic.title)).toEqual(["Old topic"]);
       expect(await db.select().from(studyGuides)).toHaveLength(1);
       expect(await getStudyGuide(input)).toBeNull();
-    } finally { await pool.query("ALTER TABLE study_guides DROP CONSTRAINT test_reject_new_guides"); }
+    } finally {
+      await pool.query("ALTER TABLE study_guides DROP CONSTRAINT test_reject_new_guides");
+    }
   });
 
   it("claims concurrent attempts once, exposes analyzing, and is idempotent after ready", async () => {
     const input = await extractedMaterial();
     let resolve!: (value: ReturnType<typeof createAnalysis>) => void;
     let started!: () => void;
-    const entered = new Promise<void>((done) => { started = done; });
+    const entered = new Promise<void>((done) => {
+      started = done;
+    });
     gemini.generateDocumentAnalysis.mockImplementationOnce(() => {
       started();
-      return new Promise((done) => { resolve = done; });
+      return new Promise((done) => {
+        resolve = done;
+      });
     });
     const first = analyzeDocument(input);
     await entered;
@@ -331,26 +555,34 @@ describe("AI analysis with real PostgreSQL", () => {
     expect((await getMaterialStatus(input)).status).toBe("ready");
   });
 
-  it.each([false, true])("does not resurrect a material deleted during inference (failure=%s)", async (fails) => {
-    const input = await extractedMaterial();
-    let settle!: () => void;
-    let started!: () => void;
-    const entered = new Promise<void>((done) => { started = done; });
-    gemini.generateDocumentAnalysis.mockImplementationOnce(() => {
-      started();
-      return new Promise((resolve, reject) => {
-        settle = () => fails ? reject(new AnalysisError("PROVIDER_ERROR", "Provider failed.")) : resolve(createAnalysis());
+  it.each([false, true])(
+    "does not resurrect a material deleted during inference (failure=%s)",
+    async (fails) => {
+      const input = await extractedMaterial();
+      let settle!: () => void;
+      let started!: () => void;
+      const entered = new Promise<void>((done) => {
+        started = done;
       });
-    });
-    const analysis = analyzeDocument(input);
-    await entered;
-    await deleteMaterial(input);
-    settle();
-    await analysis;
-    expect(await db.select().from(materials)).toEqual([]);
-    expect(await db.select().from(topics)).toEqual([]);
-    expect(await db.select().from(studyGuides)).toEqual([]);
-  });
+      gemini.generateDocumentAnalysis.mockImplementationOnce(() => {
+        started();
+        return new Promise((resolve, reject) => {
+          settle = () =>
+            fails
+              ? reject(new AnalysisError("PROVIDER_ERROR", "Provider failed."))
+              : resolve(createAnalysis());
+        });
+      });
+      const analysis = analyzeDocument(input);
+      await entered;
+      await deleteMaterial(input);
+      settle();
+      await analysis;
+      expect(await db.select().from(materials)).toEqual([]);
+      expect(await db.select().from(topics)).toEqual([]);
+      expect(await db.select().from(studyGuides)).toEqual([]);
+    },
+  );
 
   it("does not let a late failure overwrite a ready state", async () => {
     const input = await extractedMaterial();
@@ -380,9 +612,14 @@ describe("AI analysis with real PostgreSQL", () => {
     const first = await getDashboardStats({ userId: owner });
     expect(first.totalMaterials).toBe(1);
     expect(first.featured?.id).toBe(input.id);
-    expect(first.featured?.outline.map((topic) => topic.title)).toEqual(createAnalysis().topics.map((topic) => topic.title));
+    expect(first.featured?.outline.map((topic) => topic.title)).toEqual(
+      createAnalysis().topics.map((topic) => topic.title),
+    );
     expect((await getDashboardStats({ userId: other })).featured?.id).toBe(created.materialId);
-    expect(await getDashboardStats({ userId: "missing" })).toMatchObject({ totalMaterials: 0, featured: null });
+    expect(await getDashboardStats({ userId: "missing" })).toMatchObject({
+      totalMaterials: 0,
+      featured: null,
+    });
   });
 
   it("restores the last tab and only a topic belonging to that lecture", async () => {
@@ -392,21 +629,35 @@ describe("AI analysis with real PostgreSQL", () => {
     const caller = appRouter.createCaller(createCallerContext(owner));
     const newest = await uploadPdf();
     expect((await getDashboardStats({ userId: owner })).featured?.id).toBe(input.id);
-    expect((await getDashboardStats({ userId: owner })).recentMaterials[0].id).toBe(newest.materialId);
+    expect((await getDashboardStats({ userId: owner })).recentMaterials[0].id).toBe(
+      newest.materialId,
+    );
     await caller.material.markOpened({ id: input.id, tab: "topics", topicId: topic.id });
-    expect((await getDashboardStats({ userId: owner })).featured).toMatchObject({ lastStudyTab: "topics", lastTopicId: topic.id, resumeTopic: topic.title });
+    expect((await getDashboardStats({ userId: owner })).featured).toMatchObject({
+      lastStudyTab: "topics",
+      lastTopicId: topic.id,
+      resumeTopic: topic.title,
+    });
     const second = await uploadPdf();
     // Checking progress or an error isn't studying. Neither should replace the session.
     for (const status of ["processing", "error"]) {
       await db.update(materials).set({ status }).where(eq(materials.id, second.materialId));
-      await expect(caller.material.markOpened({ id: second.materialId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(caller.material.markOpened({ id: second.materialId })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
       expect((await getDashboardStats({ userId: owner })).featured?.id).toBe(input.id);
     }
     await db.update(materials).set({ status: "ready" }).where(eq(materials.id, second.materialId));
     await caller.material.markOpened({ id: second.materialId, tab: "topics", topicId: topic.id });
-    expect((await getDashboardStats({ userId: owner })).featured).toMatchObject({ id: second.materialId, lastTopicId: null });
+    expect((await getDashboardStats({ userId: owner })).featured).toMatchObject({
+      id: second.materialId,
+      lastTopicId: null,
+    });
     await caller.material.markOpened({ id: input.id, tab: "guide" });
-    expect((await getDashboardStats({ userId: owner })).featured).toMatchObject({ lastStudyTab: "guide", lastTopicId: null });
+    expect((await getDashboardStats({ userId: owner })).featured).toMatchObject({
+      lastStudyTab: "guide",
+      lastTopicId: null,
+    });
   });
 
   it("returns the newest five materials rather than the oldest", async () => {
@@ -414,7 +665,10 @@ describe("AI analysis with real PostgreSQL", () => {
     for (let index = 0; index < 6; index++) {
       const created = await uploadPdf();
       ids.push(created.materialId);
-      await db.update(materials).set({ createdAt: new Date(Date.UTC(2026, 0, index + 1)) }).where(eq(materials.id, created.materialId));
+      await db
+        .update(materials)
+        .set({ createdAt: new Date(Date.UTC(2026, 0, index + 1)) })
+        .where(eq(materials.id, created.materialId));
     }
     const stats = await getDashboardStats({ userId: owner });
     expect(stats.recentMaterials.map((material) => material.id)).toEqual(ids.slice(1).reverse());
@@ -424,9 +678,13 @@ describe("AI analysis with real PostgreSQL", () => {
     await db.update(materials).set({ status: "ready" }).where(eq(materials.id, ids[0]));
     await caller.material.markOpened({ id: ids[0] });
     expect((await getDashboardStats({ userId: owner })).featured?.id).toBe(ids[0]);
-    await expect(appRouter.createCaller(createCallerContext(other)).material.markOpened({ id: ids[0] })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      appRouter.createCaller(createCallerContext(other)).material.markOpened({ id: ids[0] }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await db.update(materials).set({ fileName: "old_100%.pdf" }).where(eq(materials.id, ids[0]));
-    expect((await searchLectures({ userId: owner, query: "_100%" })).items.map((item) => item.id)).toEqual([ids[0]]);
+    expect(
+      (await searchLectures({ userId: owner, query: "_100%" })).items.map((item) => item.id),
+    ).toEqual([ids[0]]);
     expect((await searchLectures({ userId: other, query: "_100%" })).items).toEqual([]);
     await db.delete(materials).where(eq(materials.id, ids[0]));
     expect((await getDashboardStats({ userId: owner })).featured?.id).toBe(ids[5]);
@@ -439,20 +697,31 @@ describe("ownership-protected analysis tRPC endpoints", () => {
     await analyzeDocument(input);
     const caller = analysisRouter.createCaller(createCallerContext(owner));
     expect(await caller.getStudyGuide({ id: input.id })).toEqual(createAnalysis().studyGuide);
-    expect(await caller.getOverview({ id: input.id })).toEqual({ overview: createAnalysis().studyGuide.overview });
+    expect(await caller.getOverview({ id: input.id })).toEqual({
+      overview: createAnalysis().studyGuide.overview,
+    });
     expect(await caller.getTopics({ id: input.id })).toHaveLength(2);
   });
   it("returns UNAUTHORIZED before any data access", async () => {
     const caller = analysisRouter.createCaller(createCallerContext(null));
-    await expect(caller.getOverview({ id: "missing" })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    await expect(caller.getTopics({ id: "missing" })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    await expect(caller.getStudyGuide({ id: "missing" })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller.getOverview({ id: "missing" })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(caller.getTopics({ id: "missing" })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(caller.getStudyGuide({ id: "missing" })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
   });
   it("maps missing and foreign materials to indistinguishable NOT_FOUND", async () => {
     const input = await extractedMaterial();
     const caller = analysisRouter.createCaller(createCallerContext(other));
     for (const id of [input.id, "missing"]) {
-      await expect(caller.getOverview({ id })).rejects.toMatchObject({ code: "NOT_FOUND", message: "Material not found or access denied." });
+      await expect(caller.getOverview({ id })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "Material not found or access denied.",
+      });
       await expect(caller.getTopics({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(caller.getStudyGuide({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
@@ -460,7 +729,9 @@ describe("ownership-protected analysis tRPC endpoints", () => {
   it("validates inputs with Zod before database queries", async () => {
     const caller = analysisRouter.createCaller(createCallerContext(owner));
     await expect(caller.getOverview({ id: "" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(caller.getTopics({ id: "x".repeat(201) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller.getTopics({ id: "x".repeat(201) })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
   });
 });
 
@@ -486,14 +757,19 @@ describe("topic resources tRPC endpoint", () => {
     const { materialId } = await readyTutorMaterial();
     const [topic] = await getTopics({ id: materialId, userId: owner });
     const second = await readyTutorMaterial();
-    const findVideos = (userId: string | null) => appRouter.createCaller(createCallerContext(userId)).resources.findVideos;
+    const findVideos = (userId: string | null) =>
+      appRouter.createCaller(createCallerContext(userId)).resources.findVideos;
     const input = { materialId, topicId: topic.id };
     mockYouTubeResponse();
     try {
       await expect(findVideos(null)(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       await expect(findVideos(other)(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(findVideos(owner)({ ...input, materialId: second.materialId })).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(findVideos(owner)({ ...input, topicId: "invalid" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(
+        findVideos(owner)({ ...input, materialId: second.materialId }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(findVideos(owner)({ ...input, topicId: "invalid" })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
       await db.update(materials).set({ status: "analyzing" }).where(eq(materials.id, materialId));
       await expect(findVideos(owner)(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
       expect(youtubeFetch).not.toHaveBeenCalled();
@@ -506,16 +782,23 @@ describe("topic resources tRPC endpoint", () => {
     const { materialId } = await readyTutorMaterial();
     const [topic] = await getTopics({ id: materialId, userId: owner });
     const otherMaterial = await readyTutorMaterial();
-    const findPapers = (userId: string | null) => appRouter.createCaller(createCallerContext(userId)).resources.findPapers;
+    const findPapers = (userId: string | null) =>
+      appRouter.createCaller(createCallerContext(userId)).resources.findPapers;
     const input = { materialId, topicId: topic.id };
     mockOpenAlexResponse();
     try {
       await expect(findPapers(null)(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       await expect(findPapers(other)(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(findPapers(owner)({ ...input, materialId: otherMaterial.materialId })).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(findPapers(owner)({ ...input, topicId: "invalid" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(
+        findPapers(owner)({ ...input, materialId: otherMaterial.materialId }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(findPapers(owner)({ ...input, topicId: "invalid" })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
       expect(openAlexFetch).not.toHaveBeenCalled();
-      await expect(findPapers(owner)(input)).resolves.toEqual([expect.objectContaining({ reason: `The title mentions “${topic.title}”.` })]);
+      await expect(findPapers(owner)(input)).resolves.toEqual([
+        expect.objectContaining({ reason: `The title mentions “${topic.title}”.` }),
+      ]);
       expect(openAlexFetch).toHaveBeenCalledTimes(1);
       const url = new URL(String(openAlexFetch.mock.calls[0][0]));
       expect(url.searchParams.get("search")).toBe(topic.title);
@@ -534,12 +817,29 @@ async function readyTutorMaterial() {
   await analyzeDocument(input);
   return { materialId: input.id, userId: owner };
 }
-async function tutorTurn(input: { materialId: string; userId: string; conversationId?: string; question?: string }) {
-  return Array.fromAsync(await prepareTutorTurn({ question: "What is photosynthesis?", ...input, signal: new AbortController().signal }));
+async function tutorTurn(input: {
+  materialId: string;
+  userId: string;
+  conversationId?: string;
+  question?: string;
+}) {
+  return Array.fromAsync(
+    await prepareTutorTurn({
+      question: "What is photosynthesis?",
+      ...input,
+      signal: new AbortController().signal,
+    }),
+  );
 }
-function tutorRequest(materialId: string, body: unknown = { question: "What is photosynthesis?" }, origin = "http://localhost:3000") {
+function tutorRequest(
+  materialId: string,
+  body: unknown = { question: "What is photosynthesis?" },
+  origin = "http://localhost:3000",
+) {
   return new Request(`http://localhost:3000/api/materials/${materialId}/tutor/stream`, {
-    method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" },
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { origin, "content-type": "application/json" },
   });
 }
 const tutorParams = (materialId: string) => ({ params: Promise.resolve({ materialId }) });
@@ -549,25 +849,45 @@ describe("grounded tutor retrieval and persistence", () => {
     const input = await readyTutorMaterial();
     const second = await readyTutorMaterial();
     await db.update(materials).set({ userId: other }).where(eq(materials.id, second.materialId));
-    const rows = await retrieveSources({ ...input, question: "Explain how photosynthesis converts energy" });
+    const rows = await retrieveSources({
+      ...input,
+      question: "Explain how photosynthesis converts energy",
+    });
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.some((row) => row.pageNumber === 1)).toBe(true);
-    const ownIds = (await db.select().from(chunks).where(eq(chunks.materialId, input.materialId))).map((row) => row.id);
+    const ownIds = (
+      await db.select().from(chunks).where(eq(chunks.materialId, input.materialId))
+    ).map((row) => row.id);
     expect(rows.every((row) => ownIds.includes(row.chunkId))).toBe(true);
     expect(await retrieveSources({ ...input, question: "the and of" })).toEqual([]);
     expect(await retrieveSources({ ...input, question: "unrelatedquasar" })).toEqual([]);
-    await expect(retrieveSources({ ...input, userId: other, question: "photosynthesis" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      retrieveSources({ ...input, userId: other, question: "photosynthesis" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
   it("bounds retrieval to six whole chunks and the context budget", async () => {
     const input = await readyTutorMaterial();
-    const [document] = await db.select().from(documents).where(eq(documents.materialId, input.materialId));
+    const [document] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.materialId, input.materialId));
     await db.delete(chunks).where(eq(chunks.materialId, input.materialId));
-    await db.insert(chunks).values(Array.from({ length: 10 }, (_, chunkIndex) => ({ documentId: document.id, materialId: input.materialId,
-      content: "photosynthesis ".repeat(210), chunkIndex, pageNumber: chunkIndex + 1,
-    })));
+    await db
+      .insert(chunks)
+      .values(
+        Array.from({ length: 10 }, (_, chunkIndex) => ({
+          documentId: document.id,
+          materialId: input.materialId,
+          content: "photosynthesis ".repeat(210),
+          chunkIndex,
+          pageNumber: chunkIndex + 1,
+        })),
+      );
     const rows = await retrieveSources({ ...input, question: "photosynthesis" });
     expect(rows.length).toBeLessThanOrEqual(6);
-    expect(rows.reduce((sum, row) => sum + row.content.length, 0)).toBeLessThanOrEqual(MAX_CONTEXT_CHARACTERS);
+    expect(rows.reduce((sum, row) => sum + row.content.length, 0)).toBeLessThanOrEqual(
+      MAX_CONTEXT_CHARACTERS,
+    );
     expect(rows[0].pageNumber).toBe(1);
   });
   it("saves only completed exchanges and returns citation metadata with history", async () => {
@@ -580,8 +900,14 @@ describe("grounded tutor retrieval and persistence", () => {
     const conversation = await getConversation({ ...input, conversationId: done.conversationId });
     expect(conversation.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
     expect(await listConversations(input)).toHaveLength(1);
-    await tutorTurn({ ...input, conversationId: done.conversationId, question: "Can you explain that?" });
-    expect((await getConversation({ ...input, conversationId: done.conversationId })).messages).toHaveLength(4);
+    await tutorTurn({
+      ...input,
+      conversationId: done.conversationId,
+      question: "Can you explain that?",
+    });
+    expect(
+      (await getConversation({ ...input, conversationId: done.conversationId })).messages,
+    ).toHaveLength(4);
     expect(tutorProvider.streamTutorAnswer.mock.calls[1][0].history).toHaveLength(2);
     await deleteMaterial({ id: input.materialId, userId: owner });
     expect(await db.select().from(conversations)).toEqual([]);
@@ -590,12 +916,25 @@ describe("grounded tutor retrieval and persistence", () => {
     const input = await readyTutorMaterial();
     const events = await tutorTurn({ ...input, question: "unrelatedquasar" });
     expect(tutorProvider.streamTutorAnswer).not.toHaveBeenCalled();
-    expect(events.at(-1)).toMatchObject({ type: "done", message: { grounding: "unsupported", citations: [] } });
+    expect(events.at(-1)).toMatchObject({
+      type: "done",
+      message: { grounding: "unsupported", citations: [] },
+    });
   });
   it("preserves DOCX headings and never invents page numbers", async () => {
-    const file = createUploadFile({ buffer: createDocx({ paragraphs: [{ text: "Photosynthesis", heading: 1 }, { text: "Photosynthesis converts light into chemical energy." }] }), name: "notes.docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    const file = createUploadFile({
+      buffer: createDocx({
+        paragraphs: [
+          { text: "Photosynthesis", heading: 1 },
+          { text: "Photosynthesis converts light into chemical energy." },
+        ],
+      }),
+      name: "notes.docx",
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
     const created = await createMaterial({ userId: owner, file });
-    await processUpload(created); await analyzeDocument({ id: created.materialId, userId: owner });
+    await processUpload(created);
+    await analyzeDocument({ id: created.materialId, userId: owner });
     const events = await tutorTurn({ materialId: created.materialId, userId: owner });
     const done = events.at(-1)!;
     if (done.type !== "done") throw new Error("No completion");
@@ -604,42 +943,69 @@ describe("grounded tutor retrieval and persistence", () => {
   });
   it("enforces readiness and conversation/material/user ownership before inference", async () => {
     const created = await uploadPdf();
-    await expect(tutorTurn({ materialId: created.materialId, userId: owner })).rejects.toMatchObject({ code: "NOT_READY" });
+    await expect(
+      tutorTurn({ materialId: created.materialId, userId: owner }),
+    ).rejects.toMatchObject({ code: "NOT_READY" });
     const input = await readyTutorMaterial();
     const done = (await tutorTurn(input)).at(-1)!;
     if (done.type !== "done") throw new Error("No completion");
     const second = await readyTutorMaterial();
     for (const forbidden of [{ ...input, userId: other }, second]) {
-      await expect(getConversation({ ...forbidden, conversationId: done.conversationId })).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(tutorTurn({ ...forbidden, conversationId: done.conversationId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(
+        getConversation({ ...forbidden, conversationId: done.conversationId }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(
+        tutorTurn({ ...forbidden, conversationId: done.conversationId }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
     expect(tutorProvider.streamTutorAnswer).toHaveBeenCalledTimes(1);
   });
-  it.each(["invalid", "failure", "cancel", "delete"])("discards an unfinished %s exchange", async (scenario) => {
-    const input = await readyTutorMaterial();
-    const controller = new AbortController();
-    tutorProvider.streamTutorAnswer.mockImplementationOnce(async function* () {
-      yield { type: "delta", text: "Partial" };
-      if (scenario === "failure") throw new TutorError("PROVIDER_ERROR", "Provider failed.");
-      if (scenario === "cancel") controller.abort();
-      if (scenario === "delete") await deleteMaterial({ id: input.materialId, userId: owner });
-      yield { type: "answer", answer: createTutorAnswer(scenario === "invalid" ? { sourceIds: ["S6"], answer: "Invented [S6]." } : {}) };
-    });
-    const iterator = await prepareTutorTurn({ ...input, question: "Photosynthesis?", signal: controller.signal });
-    await expect(Array.fromAsync(iterator)).rejects.toBeInstanceOf(TutorError);
-    expect(await db.select().from(conversations)).toEqual([]);
-  });
+  it.each(["invalid", "failure", "cancel", "delete"])(
+    "discards an unfinished %s exchange",
+    async (scenario) => {
+      const input = await readyTutorMaterial();
+      const controller = new AbortController();
+      tutorProvider.streamTutorAnswer.mockImplementationOnce(async function* () {
+        yield { type: "delta", text: "Partial" };
+        if (scenario === "failure") throw new TutorError("PROVIDER_ERROR", "Provider failed.");
+        if (scenario === "cancel") controller.abort();
+        if (scenario === "delete") await deleteMaterial({ id: input.materialId, userId: owner });
+        yield {
+          type: "answer",
+          answer: createTutorAnswer(
+            scenario === "invalid" ? { sourceIds: ["S6"], answer: "Invented [S6]." } : {},
+          ),
+        };
+      });
+      const iterator = await prepareTutorTurn({
+        ...input,
+        question: "Photosynthesis?",
+        signal: controller.signal,
+      });
+      await expect(Array.fromAsync(iterator)).rejects.toBeInstanceOf(TutorError);
+      expect(await db.select().from(conversations)).toEqual([]);
+    },
+  );
   it("rejects concurrent stale history without losing a saved exchange", async () => {
     const input = await readyTutorMaterial();
     const done = (await tutorTurn(input)).at(-1)!;
     if (done.type !== "done") throw new Error("No completion");
-    const turnInput = { ...input, question: "Photosynthesis?", conversationId: done.conversationId, signal: new AbortController().signal };
+    const turnInput = {
+      ...input,
+      question: "Photosynthesis?",
+      conversationId: done.conversationId,
+      signal: new AbortController().signal,
+    };
     const first = await prepareTutorTurn(turnInput);
     const second = await prepareTutorTurn(turnInput);
     const results = await Promise.allSettled([Array.fromAsync(first), Array.fromAsync(second)]);
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    expect(results.find((result) => result.status === "rejected")).toMatchObject({ reason: { code: "CONFLICT" } });
-    expect((await getConversation({ ...input, conversationId: done.conversationId })).messages).toHaveLength(4);
+    expect(results.find((result) => result.status === "rejected")).toMatchObject({
+      reason: { code: "CONFLICT" },
+    });
+    expect(
+      (await getConversation({ ...input, conversationId: done.conversationId })).messages,
+    ).toHaveLength(4);
   });
   it("accepts consecutive maximum-length questions including their retrieval separator", async () => {
     const input = await readyTutorMaterial();
@@ -654,17 +1020,26 @@ describe("grounded tutor retrieval and persistence", () => {
     const done = (await tutorTurn(input)).at(-1)!;
     if (done.type !== "done") throw new Error("No completion");
     const saved = await getConversation({ ...input, conversationId: done.conversationId });
-    await db.update(conversations).set({ messages: Array.from({ length: 50 }, () => saved.messages).flat() }).where(eq(conversations.id, done.conversationId));
-    await expect(tutorTurn({ ...input, conversationId: done.conversationId })).rejects.toMatchObject({ code: "CONFLICT" });
+    await db
+      .update(conversations)
+      .set({ messages: Array.from({ length: 50 }, () => saved.messages).flat() })
+      .where(eq(conversations.id, done.conversationId));
+    await expect(
+      tutorTurn({ ...input, conversationId: done.conversationId }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(tutorProvider.streamTutorAnswer).toHaveBeenCalledTimes(1);
   });
   it("rolls back the entire exchange on persistence failure", async () => {
     const input = await readyTutorMaterial();
-    await pool.query("ALTER TABLE conversations ADD CONSTRAINT test_reject_conversation CHECK (false)");
+    await pool.query(
+      "ALTER TABLE conversations ADD CONSTRAINT test_reject_conversation CHECK (false)",
+    );
     try {
       await expect(tutorTurn(input)).rejects.toMatchObject({ code: "PERSISTENCE_ERROR" });
       expect(await db.select().from(conversations)).toEqual([]);
-    } finally { await pool.query("ALTER TABLE conversations DROP CONSTRAINT test_reject_conversation"); }
+    } finally {
+      await pool.query("ALTER TABLE conversations DROP CONSTRAINT test_reject_conversation");
+    }
   });
 });
 
@@ -675,27 +1050,65 @@ describe("tutor HTTP streaming and tRPC history", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/event-stream");
     expect(response.headers.get("cache-control")).toContain("no-store");
-    const events = (await response.text()).split("\n\n").filter(Boolean).map((frame) => tutorEventSchema.parse(JSON.parse(frame.split("\ndata: ")[1])));
+    const events = (await response.text())
+      .split("\n\n")
+      .filter(Boolean)
+      .map((frame) => tutorEventSchema.parse(JSON.parse(frame.split("\ndata: ")[1])));
     expect(events.map((event) => event.type)).toEqual(["delta", "done"]);
     const done = events.at(-1)!;
     if (done.type !== "done") throw new Error("No completion");
     const caller = tutorRouter.createCaller(createCallerContext(owner));
     expect(await caller.listConversations({ materialId: input.materialId })).toHaveLength(1);
-    expect((await caller.getConversation({ materialId: input.materialId, conversationId: done.conversationId })).messages).toHaveLength(2);
-    await expect(tutorRouter.createCaller(createCallerContext(other)).getConversation({ materialId: input.materialId, conversationId: done.conversationId })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(tutorRouter.createCaller(createCallerContext(null)).listConversations({ materialId: input.materialId })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(
+      (
+        await caller.getConversation({
+          materialId: input.materialId,
+          conversationId: done.conversationId,
+        })
+      ).messages,
+    ).toHaveLength(2);
+    await expect(
+      tutorRouter
+        .createCaller(createCallerContext(other))
+        .getConversation({ materialId: input.materialId, conversationId: done.conversationId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      tutorRouter
+        .createCaller(createCallerContext(null))
+        .listConversations({ materialId: input.materialId }),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
   it("rejects origin, session, malformed input, foreign ownership and unready material before streaming", async () => {
     const input = await readyTutorMaterial();
-    expect((await tutorPOST(tutorRequest(input.materialId, {}, "https://example.invalid"), tutorParams(input.materialId))).status).toBe(403);
+    expect(
+      (
+        await tutorPOST(
+          tutorRequest(input.materialId, {}, "https://example.invalid"),
+          tutorParams(input.materialId),
+        )
+      ).status,
+    ).toBe(403);
     transport.createTRPCContext.mockResolvedValueOnce({ session: null });
-    expect((await tutorPOST(tutorRequest(input.materialId), tutorParams(input.materialId))).status).toBe(401);
-    expect((await tutorPOST(tutorRequest(input.materialId, { question: "" }), tutorParams(input.materialId))).status).toBe(400);
+    expect(
+      (await tutorPOST(tutorRequest(input.materialId), tutorParams(input.materialId))).status,
+    ).toBe(401);
+    expect(
+      (
+        await tutorPOST(
+          tutorRequest(input.materialId, { question: "" }),
+          tutorParams(input.materialId),
+        )
+      ).status,
+    ).toBe(400);
     expect((await tutorPOST(tutorRequest("invalid"), tutorParams("invalid"))).status).toBe(400);
     transport.createTRPCContext.mockResolvedValueOnce({ session: { user: { id: other } } });
-    expect((await tutorPOST(tutorRequest(input.materialId), tutorParams(input.materialId))).status).toBe(404);
+    expect(
+      (await tutorPOST(tutorRequest(input.materialId), tutorParams(input.materialId))).status,
+    ).toBe(404);
     const pending = await uploadPdf();
-    expect((await tutorPOST(tutorRequest(pending.materialId), tutorParams(pending.materialId))).status).toBe(409);
+    expect(
+      (await tutorPOST(tutorRequest(pending.materialId), tutorParams(pending.materialId))).status,
+    ).toBe(409);
     expect(tutorProvider.streamTutorAnswer).not.toHaveBeenCalled();
   });
   it("emits a safe error event after a partial stream and saves nothing", async () => {

@@ -1,106 +1,307 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChatCircleText, PaperPlaneRight, Plus, Stop } from "@phosphor-icons/react";
+import {
+  ArrowSquareOut,
+  BookOpen,
+  CaretDoubleRight,
+  Check,
+  CheckCircle,
+  Copy,
+  FileText,
+  Lightbulb,
+  ListBullets,
+  PlusCircle,
+  ShieldCheck,
+  X,
+} from "@phosphor-icons/react";
+import { Popover } from "radix-ui";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/trpc/routers/_app";
 import { trpc } from "@/lib/trpc/client";
+import { LatticeLoader } from "@/components/shared/lattice-loader";
+import { LogoMark } from "@/components/shared/logo";
+import { PromptBar } from "@/components/shared/prompt-bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { StudyText } from "@/components/shared/study-text";
+import type { SourceReference } from "@/features/materials/client/study-location";
 import { MAX_QUESTION_CHARACTERS, tutorRequestSchema } from "../schemas/tutor";
 import { readTutorStream } from "../client/read-tutor-stream";
+import { TutorHistory } from "./tutor-history";
 
 type Conversation = inferRouterOutputs<AppRouter>["tutor"]["getConversation"];
+type Citation = NonNullable<Conversation["messages"][number]["citations"]>[number];
 
-export function TutorChat({ materialId }: { materialId: string }) {
+const promptCommands = [
+  {
+    key: "summarize",
+    name: "/summarize",
+    description: "Main ideas and takeaways",
+    insert: "Summarize the main ideas and key takeaways in these notes.",
+  },
+  {
+    key: "explain",
+    name: "/explain",
+    description: "Explain the hardest concept",
+    insert: "Explain the hardest concept in these notes in simple terms.",
+  },
+  {
+    key: "quiz",
+    name: "/quiz",
+    description: "Practice question from notes",
+    insert: "Ask me a practice question based on these notes to test my understanding.",
+  },
+  {
+    key: "terms",
+    name: "/terms",
+    description: "Important terms & definitions",
+    insert: "List the most important terms and definitions from these notes.",
+  },
+];
+const newChatOptions = [
+  {
+    label: "Summarize these notes",
+    prompt: "Summarize the main ideas and key takeaways in these notes.",
+    icon: ListBullets,
+  },
+  {
+    label: "Explain a difficult concept",
+    prompt: "Explain the hardest concept in these notes in simple terms.",
+    icon: Lightbulb,
+  },
+  {
+    label: "Quiz me on key ideas",
+    prompt: "Ask me a practice question based on these notes to test my understanding.",
+    icon: CheckCircle,
+  },
+  {
+    label: "List key terms & definitions",
+    prompt: "List the most important terms and definitions from these notes.",
+    icon: BookOpen,
+  },
+];
+const iconControl = "text-muted-foreground hover:text-foreground";
+const replyText =
+  "[&>div]:text-sm [&>div]:leading-6 [&>div]:wrap-anywhere sm:[&>div]:text-[0.9375rem]";
+
+function CopyMessage({ text, label }: { text: string; label: string }) {
+  const [status, setStatus] = useState<"copied" | "error" | null>(null);
+  useEffect(() => {
+    if (!status) return;
+    const timeout = window.setTimeout(() => setStatus(null), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [status]);
+
+  return (
+    <div className="inline-flex items-center gap-1">
+      <button
+        type="button"
+        title={label}
+        aria-label={label}
+        className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setStatus("copied");
+          } catch {
+            setStatus("error");
+          }
+        }}
+      >
+        {status === "copied" ? (
+          <Check className="size-3.5" aria-hidden="true" />
+        ) : (
+          <Copy className="size-3.5" aria-hidden="true" />
+        )}
+      </button>
+      {status && (
+        <span role="status" className="text-xs text-muted-foreground">
+          {status === "copied" ? "Copied" : "Couldn’t copy"}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function QuestionBubble({ text, createdAt }: { text: string; createdAt?: string }) {
+  return (
+    <article aria-label="Your question" className="flex flex-col items-end">
+      <p className="max-w-[84%] rounded-xl bg-muted px-3.5 py-2.5 text-sm leading-6 wrap-anywhere whitespace-pre-wrap sm:px-4 sm:py-3 sm:text-[0.9375rem]">
+        {text}
+      </p>
+      {createdAt && (
+        <div className="mt-1 flex max-w-full flex-wrap items-center justify-end gap-x-1.5 text-xs text-muted-foreground">
+          <time dateTime={createdAt}>
+            {new Date(createdAt).toLocaleString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            })}
+          </time>
+          <CopyMessage text={text} label="Copy question" />
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function TutorChat({
+  materialId,
+  linkedChatId,
+  open,
+  suggestion,
+  onSource,
+  titleId,
+  docked,
+  onClose,
+}: {
+  materialId: string;
+  linkedChatId: string | null;
+  open: boolean;
+  suggestion: { text: string } | null;
+  onSource: (reference: SourceReference) => void;
+  titleId: string;
+  docked: boolean;
+  onClose: () => void;
+}) {
   const utils = trpc.useUtils();
-  const [conversationId, setConversationId] = useState<string | null>(null);
-  const [question, setQuestion] = useState("");
+  const [conversationId, setConversationId] = useState(linkedChatId);
   const [pending, setPending] = useState<{ question: string; text: string } | null>(null);
   const [snapshot, setSnapshot] = useState<Conversation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsReload, setNeedsReload] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
   const controller = useRef<AbortController | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-  const list = trpc.tutor.listConversations.useQuery({ materialId });
+  const messageList = useRef<HTMLDivElement>(null);
+  const followMessages = useRef(true);
+  const list = trpc.tutor.listConversations.useQuery({ materialId }, { enabled: open });
   const history = trpc.tutor.getConversation.useQuery(
     { materialId, conversationId: conversationId ?? "" },
     { enabled: conversationId !== null },
   );
-  const saved = snapshot?.id === conversationId && (!history.data || snapshot.messages.length > history.data.messages.length)
-    ? snapshot : history.data;
-  const messages = conversationId ? saved?.messages ?? [] : [];
+  const saved =
+    snapshot?.id === conversationId &&
+    (!history.data || snapshot.messages.length > history.data.messages.length)
+      ? snapshot
+      : history.data;
+  const messages = conversationId ? (saved?.messages ?? []) : [];
   const historyPending = conversationId !== null && history.isLoading && !saved;
   const full = messages.length >= 100;
+  const composerDisabled = historyPending || !!history.error || needsReload || reloading || full;
+  const chatTitle = saved ? saved.title?.trim() || "Untitled chat" : "New chat";
 
-  useEffect(() => () => { controller.current?.abort(); }, []);
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+    },
+    [],
+  );
   useEffect(() => {
-    // Only follow the stream if the reader was already close to the bottom.
-    const element = bottom.current;
-    const container = element?.parentElement;
-    if (container && container.scrollHeight - container.scrollTop - container.clientHeight < 180) {
-      container.scrollTop = container.scrollHeight;
-    }
-  }, [pending?.text, messages.length]);
+    const container = messageList.current;
+    if (open && container && followMessages.current) container.scrollTop = container.scrollHeight;
+  }, [open, pending, messages.length, historyPending]);
 
   async function reloadHistory() {
     setReloading(true);
     try {
       await utils.tutor.listConversations.fetch({ materialId }, { staleTime: 0 });
-      if (conversationId) await utils.tutor.getConversation.fetch({ materialId, conversationId }, { staleTime: 0 });
+      if (conversationId)
+        await utils.tutor.getConversation.fetch({ materialId, conversationId }, { staleTime: 0 });
       setSnapshot(null);
       setNeedsReload(false);
       setError(null);
     } catch {
-      setError("Conversation history could not be refreshed. Try again before sending another question.");
-    } finally { setReloading(false); }
+      setError(
+        "Conversation history could not be refreshed. Try again before sending another question.",
+      );
+    } finally {
+      setReloading(false);
+    }
   }
 
   function selectConversation(id: string | null) {
     if (controller.current || reloading) return;
+    followMessages.current = true;
     setConversationId(id);
     setSnapshot(null);
     setError(null);
     setNeedsReload(false);
-    setQuestion("");
+    setActiveCitation(null);
   }
 
-  async function sendQuestion(event: React.FormEvent) {
-    event.preventDefault();
-    if (controller.current || historyPending || history.error || needsReload || full) return;
-    const input = tutorRequestSchema.safeParse({ question, ...(conversationId ? { conversationId } : {}) });
-    if (!input.success) { setError("Enter a question of 1–2,000 characters."); return; }
+  async function submitQuestion(rawQuestion: string) {
+    if (
+      controller.current ||
+      pending ||
+      historyPending ||
+      history.error ||
+      needsReload ||
+      reloading ||
+      full
+    )
+      return;
+    const input = tutorRequestSchema.safeParse({
+      question: rawQuestion,
+      ...(conversationId ? { conversationId } : {}),
+    });
+    if (!input.success) {
+      setError("Enter a question of 1–2,000 characters.");
+      return;
+    }
     const requestController = new AbortController();
     controller.current = requestController;
+    followMessages.current = true;
     setError(null);
+    setActiveCitation(null);
     setPending({ question: input.data.question, text: "" });
     try {
-      const response = await fetch(`/api/materials/${encodeURIComponent(materialId)}/tutor/stream`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input.data), signal: requestController.signal,
-      });
-      const result = await readTutorStream({ response, signal: requestController.signal,
-        onDelta: (text) => setPending((current) => current ? { ...current, text: current.text + text } : null),
+      const response = await fetch(
+        `/api/materials/${encodeURIComponent(materialId)}/tutor/stream`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input.data),
+          signal: requestController.signal,
+        },
+      );
+      const result = await readTutorStream({
+        response,
+        signal: requestController.signal,
+        onDelta: (text) =>
+          setPending((current) => (current ? { ...current, text: current.text + text } : null)),
       });
       // Keep the confirmed exchange visible while the persisted history refetches.
-      setSnapshot({ id: result.conversationId, title: saved?.title ?? input.data.question.slice(0, 100), updatedAt: new Date(), messages: [
-        ...messages,
-        { id: crypto.randomUUID(), role: "user", content: input.data.question, createdAt: new Date().toISOString() },
-        result.message,
-      ] });
+      setSnapshot({
+        id: result.conversationId,
+        title: saved?.title ?? input.data.question.slice(0, 100),
+        updatedAt: new Date(),
+        messages: [
+          ...messages,
+          {
+            id: crypto.randomUUID(),
+            role: "user",
+            content: input.data.question,
+            createdAt: new Date().toISOString(),
+          },
+          result.message,
+        ],
+      });
       setConversationId(result.conversationId);
-      setQuestion("");
       void utils.tutor.listConversations.invalidate({ materialId });
-      void utils.tutor.getConversation.invalidate({ materialId, conversationId: result.conversationId });
+      void utils.tutor.getConversation.invalidate({
+        materialId,
+        conversationId: result.conversationId,
+      });
     } catch (cause) {
-      if (requestController.signal.aborted) {
-        setError("Answer stopped. Partial text was discarded. Reload history to check whether a completed answer was saved.");
-      } else {
-        setError(`${cause instanceof Error ? cause.message : "The tutor request failed."} Partial text was discarded. Reload history before retrying.`);
-      }
+      setError(
+        requestController.signal.aborted
+          ? "Answer stopped. Partial text was discarded. Reload history to check whether a completed answer was saved."
+          : `${cause instanceof Error ? cause.message : "The tutor request failed."} Partial text was discarded. Reload history before retrying.`,
+      );
       setNeedsReload(true);
     } finally {
       setPending(null);
@@ -109,64 +310,375 @@ export function TutorChat({ materialId }: { materialId: string }) {
   }
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-medium">Ask about your document</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Answers use your notes, with source excerpts you can check.</p></div>
-        <Button variant="outline" disabled={pending !== null || reloading} onClick={() => selectConversation(null)}><Plus aria-hidden="true" />New conversation</Button>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside aria-label="Saved conversations" className="rounded-lg border border-border bg-surface p-3">
-          <h3 className="mb-3 text-sm font-medium">Conversations</h3>
-          {list.isLoading ? <div aria-busy="true" aria-label="Fetching conversations" className="space-y-2"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
-            : list.error ? <div role="alert" className="space-y-2 text-sm text-destructive"><p>{list.error.message}</p><Button variant="outline" onClick={() => void list.refetch()}>Retry</Button></div>
-            : list.data?.length ? <ul className="max-h-48 space-y-1 overflow-y-auto lg:max-h-[480px]">{list.data.map((conversation) => <li key={conversation.id}>
-              <button type="button" aria-current={conversationId === conversation.id ? "true" : undefined} disabled={pending !== null || reloading}
-                onClick={() => selectConversation(conversation.id)}
-                className={`w-full rounded-md px-3 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${conversationId === conversation.id ? "bg-accent text-primary" : "hover:bg-muted"}`}>
-                <span className="line-clamp-2 break-words">{conversation.title}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{new Date(conversation.updatedAt).toLocaleDateString()}</span>
-              </button>
-            </li>)}</ul> : <p className="text-sm text-muted-foreground">Your completed conversations will appear here.</p>}
-        </aside>
-        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="max-h-[560px] min-h-64 space-y-6 overflow-y-auto p-4 sm:p-6" aria-label="Conversation messages">
-            {historyPending ? <div aria-busy="true" aria-label="Fetching conversation" className="space-y-4"><Skeleton className="ml-auto h-12 w-2/3" /><Skeleton className="h-32 w-5/6" /></div>
-              : history.error && conversationId ? <p role="alert" className="text-sm text-destructive">{history.error.message}</p>
-              : messages.length === 0 && !pending ? <div className="py-10 text-center"><ChatCircleText size={32} className="mx-auto text-primary" aria-hidden="true" /><h3 className="mt-3 font-medium">Make sense of your notes</h3><p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">Ask about a concept, compare ideas, or follow up on a topic from this document.</p></div>
-              : messages.map((message) => <article key={message.id} className={message.role === "user" ? "ml-auto max-w-prose rounded-lg bg-accent p-4" : "space-y-3"}>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">{message.role === "user" ? "You" : "Sivva"}</p>
-                <StudyText text={message.content} />
-                {message.role === "assistant" && <Badge className={message.grounding === "unsupported" ? "bg-warning/10" : "bg-accent text-primary"}>{message.grounding === "unsupported" ? "Not supported by this document" : "Grounded in your document"}</Badge>}
-                {!!message.citations?.length && <div className="flex flex-wrap items-start gap-2" aria-label="Answer sources">{message.citations.map((citation) => <details key={citation.sourceId} className="max-w-full rounded-lg border border-border bg-background p-2">
-                  <summary className="cursor-pointer text-xs font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring">[{citation.sourceId}] {citation.pageNumber ? `Page ${citation.pageNumber}` : citation.sectionHeading ?? "Source excerpt"}</summary>
-                  <div className="mt-3 max-w-prose space-y-2 text-sm">{citation.sectionHeading && <p className="font-medium">{citation.sectionHeading}</p>}<p className="whitespace-pre-wrap break-words leading-6">{citation.text}</p>
-                    <a className="inline-block py-1 text-primary underline focus-visible:ring-2 focus-visible:ring-ring" target="_blank" rel="noopener noreferrer" href={`/api/materials/${encodeURIComponent(materialId)}/file${citation.pageNumber ? `#page=${citation.pageNumber}` : ""}`}>Open original{citation.pageNumber ? ` at page ${citation.pageNumber}` : ""}</a>
-                  </div>
-                </details>)}</div>}
-              </article>)}
-            {pending && <>
-              <article className="ml-auto max-w-prose rounded-lg bg-accent p-4"><p className="mb-2 text-xs text-muted-foreground">You</p><StudyText text={pending.question} /></article>
-              <article aria-busy="true" className="space-y-3"><p className="text-xs text-muted-foreground">Sivva · Draft answer, not yet verified</p>{pending.text ? <StudyText text={pending.text} /> : <><Skeleton className="h-4 w-5/6" /><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-3/4" /></>}</article>
-            </>}
-            <div ref={bottom} />
-          </div>
-          <form onSubmit={(event) => void sendQuestion(event)} className="space-y-3 border-t border-border p-4">
-            {error && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{error}</p>{needsReload && <p className="text-muted-foreground">For a new conversation, check the conversation list after reloading; an answer may have saved before the connection ended.</p>}</div>}
-            {(needsReload || history.error) && <Button type="button" variant="outline" disabled={reloading || pending !== null} onClick={() => void reloadHistory()}>{reloading ? "Refreshing history…" : "Reload history"}</Button>}
-            {full && <p role="status" className="text-sm text-muted-foreground">This conversation is full. Start a new conversation to keep studying.</p>}
-            <label htmlFor={`question-${materialId}`} className="block text-sm font-medium">Your question</label>
-            <textarea id={`question-${materialId}`} value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={MAX_QUESTION_CHARACTERS} rows={3} disabled={pending !== null}
-              placeholder="What would you like to understand?" aria-describedby={`question-help-${materialId}`}
-              className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
-            <div className="flex flex-wrap items-center justify-between gap-3"><p id={`question-help-${materialId}`} className="text-xs text-muted-foreground">{question.length.toLocaleString()} / 2,000 characters</p>
-              {pending ? <Button type="button" variant="outline" onClick={() => controller.current?.abort()}><Stop aria-hidden="true" />Stop answer</Button>
-                : <Button type="submit" disabled={!question.trim() || historyPending || !!history.error || needsReload || reloading || full}><PaperPlaneRight aria-hidden="true" />Ask question</Button>}
+    <section aria-label="Document tutor" className="flex min-h-0 flex-1 flex-col">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border/65 px-2.5 pt-[env(safe-area-inset-top)] sm:px-3 xl:pt-0">
+        <TutorHistory
+          materialId={materialId}
+          activeId={conversationId}
+          title={chatTitle}
+          titleId={titleId}
+          chats={list.data}
+          loading={list.isLoading}
+          failed={!!list.error}
+          disabled={!!pending || reloading}
+          onRetry={() => void list.refetch()}
+          onSelect={(id) => {
+            if (id !== conversationId) selectConversation(id);
+          }}
+        />
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={iconControl}
+            title="New chat"
+            aria-label="New chat"
+            disabled={!!pending || reloading}
+            onClick={() => {
+              selectConversation(null);
+              setFocusKey((k) => k + 1);
+            }}
+          >
+            <PlusCircle className="size-[18px]" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={iconControl}
+            title={docked ? "Collapse tutor" : "Close tutor"}
+            aria-label={docked ? "Collapse tutor" : "Close tutor"}
+            onClick={onClose}
+          >
+            {docked ? (
+              <CaretDoubleRight className="size-[18px]" aria-hidden="true" />
+            ) : (
+              <X className="size-[18px]" aria-hidden="true" />
+            )}
+          </Button>
+        </div>
+      </header>
+
+      <div
+        ref={messageList}
+        className="flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-y-auto overscroll-contain"
+        aria-label="Conversation messages"
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          if (clientHeight) followMessages.current = scrollHeight - scrollTop - clientHeight < 96;
+        }}
+      >
+        <div className="mx-auto flex w-full max-w-prose shrink-0 grow flex-col space-y-6 px-4 pt-6 pb-4 sm:px-5">
+          {historyPending ? (
+            <div aria-busy="true" aria-label="Fetching conversation" className="space-y-4">
+              <Skeleton className="ml-auto h-14 w-3/4 rounded-xl" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-4/5" />
             </div>
-          </form>
+          ) : history.error && conversationId ? (
+            <p role="alert" className="text-sm text-destructive">
+              {history.error.message}
+            </p>
+          ) : messages.length === 0 && !pending ? (
+            <div className="mt-auto space-y-4 pt-6 pb-1">
+              <div className="space-y-3">
+                <span className="grid size-11 place-items-center rounded-full bg-accent text-primary">
+                  <LogoMark className="size-6" />
+                </span>
+                <h3 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                  How can I help you today?
+                </h3>
+              </div>
+              <ul className="space-y-0.5" aria-label="Suggested ways to start">
+                {newChatOptions.map((option) => {
+                  const Icon = option.icon;
+                  return (
+                    <li key={option.label}>
+                      <button
+                        type="button"
+                        disabled={!!pending || reloading}
+                        onClick={() => void submitQuestion(option.prompt)}
+                        className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 md:min-h-9"
+                      >
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span>{option.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            messages.map((message) => {
+              if (message.role === "user")
+                return (
+                  <QuestionBubble
+                    key={message.id}
+                    text={message.content}
+                    createdAt={message.createdAt}
+                  />
+                );
+              const citationsById = new Map(message.citations?.map((c) => [c.sourceId, c]));
+              const isSelected = (citation: Citation) =>
+                activeCitation?.sourceId === citation.sourceId &&
+                activeCitation?.text === citation.text;
+              const toggleCitation = (citation: Citation) =>
+                setActiveCitation((current) =>
+                  current?.sourceId === citation.sourceId && current?.text === citation.text
+                    ? null
+                    : citation,
+                );
+              return (
+                <article key={message.id} aria-label="Sivva’s answer" className="space-y-1.5">
+                  <div className={replyText}>
+                    <StudyText
+                      text={message.content}
+                      renderCitation={(sourceId) => {
+                        const citation = citationsById.get(sourceId);
+                        if (!citation) {
+                          return (
+                            <span className="mx-0.5 inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 align-baseline text-xs font-medium text-muted-foreground">
+                              {sourceId.replace(/^S/i, "")}
+                            </span>
+                          );
+                        }
+                        const pillLabel = citation.pageNumber
+                          ? `p. ${citation.pageNumber}`
+                          : (citation.sectionHeading ?? sourceId.replace(/^S/i, ""));
+                        const selected = isSelected(citation);
+                        return (
+                          <button
+                            type="button"
+                            aria-expanded={selected}
+                            aria-label={`Preview source ${citation.pageNumber ? `page ${citation.pageNumber}` : sourceId}`}
+                            onClick={() => toggleCitation(citation)}
+                            className={`mx-0.5 inline-flex cursor-pointer items-center rounded-md px-1.5 py-0.5 align-baseline text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                              selected
+                                ? "bg-accent text-accent-foreground"
+                                : "bg-muted text-muted-foreground hover:bg-border/70 hover:text-foreground"
+                            }`}
+                          >
+                            {pillLabel}
+                          </button>
+                        );
+                      }}
+                    />
+                  </div>
+                  {message.grounding === "unsupported" && (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Not supported by this document
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <CopyMessage text={message.content} label="Copy answer" />
+                    {!!message.citations?.length && (
+                      <div
+                        aria-label="Answer sources"
+                        className="flex flex-wrap items-center gap-1"
+                      >
+                        {message.citations.map((citation) => {
+                          const selected = isSelected(citation);
+                          return (
+                            <button
+                              key={citation.sourceId}
+                              type="button"
+                              aria-expanded={selected}
+                              onClick={() => toggleCitation(citation)}
+                              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                                selected
+                                  ? "border-primary/40 bg-accent text-accent-foreground"
+                                  : "border-border bg-surface text-muted-foreground hover:bg-muted hover:text-foreground"
+                              }`}
+                            >
+                              <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span>
+                                {citation.pageNumber
+                                  ? `Page ${citation.pageNumber}`
+                                  : (citation.sectionHeading ?? "Source")}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+          {pending && (
+            <>
+              <QuestionBubble text={pending.question} />
+              <article aria-label="Draft answer" className="space-y-3">
+                <LatticeLoader
+                  status="working"
+                  label={pending.text ? "Writing answer" : "Reading your notes"}
+                  cellSize={4}
+                  gap={1.5}
+                  fontSize={12}
+                  className="text-muted-foreground"
+                />
+                {pending.text ? (
+                  <div className={replyText}>
+                    <StudyText
+                      text={pending.text}
+                      renderCitation={(sourceId) => (
+                        <span className="mx-0.5 inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 align-baseline text-xs font-medium text-muted-foreground">
+                          {sourceId.replace(/^S/i, "")}
+                        </span>
+                      )}
+                    />
+                  </div>
+                ) : (
+                  <div aria-hidden="true" className="space-y-3">
+                    <Skeleton className="h-4 w-5/6" />
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-4 w-3/4" />
+                  </div>
+                )}
+              </article>
+            </>
+          )}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground" role="status" aria-live="polite">{pending ? "Answer is streaming. It will be verified before saving." : "AI can make mistakes. Check important details against the source excerpts."}</p>
+
+      {activeCitation && (
+        <div
+          role="region"
+          aria-label="Source preview"
+          className="mx-3 mb-1.5 shrink-0 rounded-xl border border-border bg-muted/40 px-3 py-2.5 sm:mx-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              <p className="shrink-0 text-xs font-semibold text-foreground">
+                {activeCitation.pageNumber
+                  ? `Page ${activeCitation.pageNumber}`
+                  : (activeCitation.sectionHeading ?? "Source excerpt")}
+              </p>
+              {activeCitation.sectionHeading && activeCitation.pageNumber && (
+                <p className="truncate text-xs text-muted-foreground">
+                  · {activeCitation.sectionHeading}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-label="Close source preview"
+              onClick={() => setActiveCitation(null)}
+              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+            {activeCitation.text.replace(/\s+/g, " ").trim()}
+          </p>
+          <button
+            type="button"
+            className="mt-1.5 inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            onClick={() => {
+              const target = activeCitation;
+              setActiveCitation(null);
+              onSource({ page: target.pageNumber, heading: target.sectionHeading });
+              if (!docked) onClose();
+            }}
+          >
+            <span>
+              View {activeCitation.pageNumber ? `page ${activeCitation.pageNumber}` : "source"}
+            </span>
+            <ArrowSquareOut className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <div className="shrink-0 space-y-2 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {error && (
+          <div
+            role="alert"
+            className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm text-destructive"
+          >
+            <p>{error}</p>
+            {needsReload && !conversationId && (
+              <p className="text-muted-foreground">
+                Check the conversation list after reloading; an answer may have saved before the
+                connection ended.
+              </p>
+            )}
+          </div>
+        )}
+        {(needsReload || history.error) && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={reloading || !!pending}
+            onClick={() => void reloadHistory()}
+          >
+            {reloading ? "Refreshing history…" : "Reload history"}
+          </Button>
+        )}
+        {full && (
+          <p role="status" className="text-sm text-muted-foreground">
+            This conversation is full. Start a new chat to keep studying.
+          </p>
+        )}
+        <PromptBar
+          placeholder="Ask Sivva…"
+          commands={promptCommands}
+          busy={!!pending}
+          disabled={composerDisabled}
+          maxLength={MAX_QUESTION_CHARACTERS}
+          suggestion={suggestion}
+          focusKey={focusKey}
+          resetKey={conversationId}
+          radius={14}
+          width={640}
+          background="color-mix(in srgb, var(--muted) 55%, var(--surface))"
+          color="var(--foreground)"
+          menuBackground="var(--surface)"
+          sparkColor="var(--primary)"
+          onSend={(text) => {
+            void submitQuestion(text);
+          }}
+          onStop={() => controller.current?.abort()}
+          leftAddon={
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  title="About document grounding"
+                  aria-label="About document grounding"
+                  className="inline-grid h-7 w-7 flex-none cursor-pointer touch-manipulation place-items-center rounded-lg border-0 bg-transparent p-0 text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ShieldCheck className="size-4" aria-hidden="true" />
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  side="top"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  className="z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-sm"
+                  aria-label="Document grounding"
+                >
+                  <p className="text-sm font-medium">Uses your notes</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Sivva answers from this document. AI can make mistakes, so check the source
+                    excerpts for important details.
+                  </p>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          }
+          rightHint={
+            <span className="mr-1 truncate text-xs text-muted-foreground">
+              {pending ? "Answering…" : "Your notes"}
+            </span>
+          }
+        />
+      </div>
     </section>
   );
 }
