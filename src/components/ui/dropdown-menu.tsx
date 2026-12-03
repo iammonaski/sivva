@@ -9,6 +9,8 @@ import {
 } from "@phosphor-icons/react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
+const menuMotion =
+  "origin-(--radix-dropdown-menu-content-transform-origin) data-[state=open]:animate-[popover-in_180ms_var(--ease-out)_both] data-[state=closed]:animate-[popover-out_140ms_var(--ease-out)_both] motion-reduce:data-[state=open]:animate-[fade-in_180ms_var(--ease-out)_both] motion-reduce:data-[state=closed]:animate-[fade-out_140ms_var(--ease-out)_both]";
 const menuSurface =
   "z-50 min-w-32 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-sm";
 const menuRow =
@@ -45,7 +47,8 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         className={cn(
           menuSurface,
-          "dropdown-motion max-h-(--radix-dropdown-menu-content-available-height) overflow-x-hidden overflow-y-auto",
+          menuMotion,
+          "max-h-(--radix-dropdown-menu-content-available-height) overflow-x-hidden overflow-y-auto",
           className,
         )}
         {...props}
@@ -204,7 +207,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(menuSurface, "dropdown-motion overflow-hidden", className)}
+      className={cn(menuSurface, menuMotion, "overflow-hidden", className)}
       {...props}
     />
   );

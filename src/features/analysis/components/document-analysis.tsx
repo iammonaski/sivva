@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, ChatCircleText, Compass } from "@phosphor-icons/react";
+import { ArrowLeft, BookOpen, ChatCircleText, Compass } from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
+import { ButtonChevron } from "@/components/shared/button-chevron";
 import { StudyText } from "@/components/shared/study-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,7 +85,10 @@ export function DocumentAnalysis({
           </Button>
         </div>
       )}
-      <div key={`${section}-${selectedTopicId ?? ""}`} className="workspace-enter">
+      <div
+        key={`${section}-${selectedTopicId ?? ""}`}
+        className="animate-[workspace-enter_200ms_var(--ease-out)_both] motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both]"
+      >
         {section === "resources" ? (
           <TopicResources
             key={selectedTopicId}
@@ -140,7 +144,7 @@ export function DocumentAnalysis({
                   onClick={() => onTopic(topics[index + 1].id)}
                 >
                   Next topic
-                  <ArrowRight aria-hidden="true" />
+                  <ButtonChevron />
                 </Button>
               </nav>
             </article>

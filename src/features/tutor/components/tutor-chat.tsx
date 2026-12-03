@@ -566,7 +566,7 @@ export function TutorChat({
         <div
           role="region"
           aria-label="Source preview"
-          className="workspace-enter mx-3 mb-1.5 shrink-0 rounded-xl border border-border bg-muted/40 px-3 py-2.5 sm:mx-4"
+          className="mx-3 mb-1.5 shrink-0 animate-[workspace-enter_200ms_var(--ease-out)_both] rounded-xl border border-border bg-muted/40 px-3 py-2.5 motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both] sm:mx-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-baseline gap-1.5">
@@ -665,7 +665,7 @@ export function TutorChat({
                   align="start"
                   sideOffset={8}
                   collisionPadding={12}
-                  className="popover-motion z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-sm"
+                  className="z-50 w-64 max-w-[calc(100vw-1.5rem)] origin-(--radix-popover-content-transform-origin) rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-sm data-[state=closed]:animate-[popover-out_140ms_var(--ease-out)_both] data-[state=open]:animate-[popover-in_180ms_var(--ease-out)_both] motion-reduce:data-[state=closed]:animate-[fade-out_140ms_var(--ease-out)_both] motion-reduce:data-[state=open]:animate-[fade-in_180ms_var(--ease-out)_both]"
                   aria-label="Document grounding"
                 >
                   <p className="text-sm font-medium">Uses your notes</p>

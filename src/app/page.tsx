@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Check } from "@phosphor-icons/react/dist/ssr";
+import { Check } from "@phosphor-icons/react/dist/ssr";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ButtonChevron } from "@/components/shared/button-chevron";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export default function Home() {
               })}
             >
               Get started
-              <ArrowRight weight="bold" />
+              <ButtonChevron />
             </Link>
             <Link
               href="/login"

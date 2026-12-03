@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 
 import { ChatCircleText } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { TutorChat } from "@/features/tutor/components/tutor-chat";
+import { cn } from "@/lib/utils";
 import type { SourceReference } from "../client/study-location";
 
 function rubberband(overshoot: number, dimension: number, constant = 0.55) {
@@ -193,13 +194,17 @@ export function MaterialTutor({
       >
         <Button
           ref={launcher}
-          data-hidden={open ? "true" : "false"}
           aria-hidden={open}
           tabIndex={open ? -1 : undefined}
           aria-controls={id}
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className="tutor-launcher gap-2 rounded-full px-4"
+          className={cn(
+            "gap-2 rounded-full px-4 transition-[opacity,transform,visibility] duration-180 ease-[var(--ease-out)] motion-reduce:transform-none",
+            open
+              ? "pointer-events-none invisible translate-y-2 scale-95 opacity-0 duration-140"
+              : "visible translate-y-0 scale-100 opacity-100",
+          )}
         >
           <ChatCircleText weight="duotone" aria-hidden="true" />
           Ask Sivva
@@ -214,7 +219,6 @@ export function MaterialTutor({
         aria-modal={!docked && open ? true : undefined}
         aria-hidden={!open}
         inert={!open}
-        data-open={open ? "true" : "false"}
         onKeyDown={(event) => {
           if (event.defaultPrevented || !panel.current?.contains(event.target as Node)) return;
           if (event.key === "Escape") {
@@ -240,7 +244,12 @@ export function MaterialTutor({
             first?.focus();
           }
         }}
-        className="tutor-panel fixed inset-0 z-30 min-h-0 min-w-0 flex-col bg-surface outline-none xl:static xl:z-auto xl:w-[21.5rem] xl:shrink-0 xl:border-l xl:border-border 2xl:w-[22.5rem]"
+        className={cn(
+          "fixed inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-surface outline-none motion-reduce:transform-none max-xl:transition-[transform,opacity,visibility] max-xl:duration-300 max-xl:ease-[var(--ease-drawer)] xl:static xl:z-auto xl:w-[21.5rem] xl:shrink-0 xl:border-l xl:border-border xl:transition-[opacity,transform] xl:duration-220 xl:ease-[var(--ease-out)] 2xl:w-[22.5rem]",
+          open
+            ? "max-xl:visible max-xl:translate-y-0 max-xl:opacity-100 xl:flex xl:translate-x-0 xl:opacity-100 xl:starting:translate-x-5 xl:starting:opacity-0"
+            : "max-xl:pointer-events-none max-xl:invisible max-xl:translate-y-full max-xl:opacity-0 xl:hidden",
+        )}
       >
         <div
           aria-hidden="true"

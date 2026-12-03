@@ -107,7 +107,7 @@ export function MaterialNavigation({
                   ) : (
                     !!topics?.length && (
                       <ol
-                        className="workspace-enter my-1.5 ml-[17px] space-y-0.5 border-l border-border pr-0.5 pl-2"
+                        className="my-1.5 ml-[17px] animate-[workspace-enter_200ms_var(--ease-out)_both] space-y-0.5 border-l border-border pr-0.5 pl-2 motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both]"
                         aria-label="Topic outline"
                       >
                         {topics.map(({ id: topicId, title }, index) => {

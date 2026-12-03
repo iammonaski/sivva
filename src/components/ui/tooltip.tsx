@@ -37,7 +37,7 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "tooltip-motion z-50 w-fit rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background",
+          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background data-[state=closed]:animate-[tooltip-out_100ms_var(--ease-out)_both] data-[state=delayed-open]:animate-[tooltip-in_125ms_var(--ease-out)_both] data-[state=instant-open]:animate-none data-[state=open]:animate-[tooltip-in_125ms_var(--ease-out)_both] motion-reduce:data-[state=closed]:animate-[fade-out_100ms_var(--ease-out)_both] motion-reduce:data-[state=delayed-open]:animate-[fade-in_125ms_var(--ease-out)_both] motion-reduce:data-[state=open]:animate-[fade-in_125ms_var(--ease-out)_both]",
           className,
         )}
         {...props}

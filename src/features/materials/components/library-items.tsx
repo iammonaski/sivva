@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   BookOpen,
   ChatCircleText,
   Clock,
@@ -17,6 +16,7 @@ import {
   Trash,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { ButtonChevron } from "@/components/shared/button-chevron";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -375,10 +375,7 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
             >
               <Link href={`/library/${encodeURIComponent(material.id)}`}>
                 <span>{actionLabel}</span>
-                <ArrowRight
-                  className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
+                <ButtonChevron />
               </Link>
             </Button>
 
@@ -493,7 +490,7 @@ export function MaterialListRow({ material, onDelete, isDeleting }: MaterialCard
             >
               <Link href={`/library/${encodeURIComponent(material.id)}`}>
                 <span>{actionLabel}</span>
-                <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
+                <ButtonChevron />
               </Link>
             </Button>
 

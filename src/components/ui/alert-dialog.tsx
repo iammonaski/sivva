@@ -28,7 +28,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "dialog-overlay-motion fixed inset-0 z-50 bg-black/40 dark:bg-black/60",
+        "fixed inset-0 z-50 bg-black/40 data-[state=closed]:animate-[fade-out_150ms_var(--ease-out)_both] data-[state=open]:animate-[fade-in_200ms_var(--ease-out)_both] dark:bg-black/60",
         className,
       )}
       {...props}
@@ -46,7 +46,7 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          "dialog-content-motion fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl border border-border bg-surface p-6 shadow-[0_24px_64px_-24px_rgba(17,24,39,0.45)] dark:shadow-[0_24px_64px_-24px_rgba(0,0,0,0.8)]",
+          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md origin-center -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl border border-border bg-surface p-6 shadow-[0_24px_64px_-24px_rgba(17,24,39,0.45)] data-[state=closed]:animate-[modal-out_160ms_var(--ease-out)_both] data-[state=open]:animate-[modal-in_220ms_var(--ease-out)_both] motion-reduce:data-[state=closed]:animate-[fade-out_160ms_var(--ease-out)_both] motion-reduce:data-[state=open]:animate-[fade-in_220ms_var(--ease-out)_both] dark:shadow-[0_24px_64px_-24px_rgba(0,0,0,0.8)]",
           className,
         )}
         {...props}

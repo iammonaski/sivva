@@ -13,6 +13,7 @@ import {
   Video,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { ButtonChevron } from "@/components/shared/button-chevron";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MaterialStatus } from "@/features/materials/components/material-status";
@@ -197,7 +198,7 @@ export function FeaturedLecture({ lecture }: { lecture: Lecture }) {
           <Button asChild variant={ready ? "default" : "outline"} className="mt-4">
             <Link href={resume.size ? `${href}?${resume}` : href}>
               {action}
-              <ArrowRight aria-hidden="true" />
+              <ButtonChevron />
             </Link>
           </Button>
         </div>

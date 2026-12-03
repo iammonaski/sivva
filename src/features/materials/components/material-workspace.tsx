@@ -401,7 +401,8 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                 <div
                   className={cn(
                     "mx-auto w-full max-w-[49rem] px-5 pt-8 pb-24 sm:px-9 sm:pt-12 lg:px-12 lg:pt-14",
-                    !source && "workspace-enter",
+                    !source &&
+                      "animate-[workspace-enter_200ms_var(--ease-out)_both] motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both]",
                   )}
                 >
                   <div className="mb-7 border-b border-border pb-6 sm:mb-9 sm:pb-7">
@@ -515,7 +516,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                 >
                   <div
                     className={cn(
-                      "workspace-enter mx-auto w-full px-5 pt-8 pb-24 sm:px-9 sm:pt-10",
+                      "mx-auto w-full animate-[workspace-enter_200ms_var(--ease-out)_both] px-5 pt-8 pb-24 motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both] sm:px-9 sm:pt-10",
                       material.data.fileType === "pdf" ? "max-w-[64rem]" : "max-w-[49rem] lg:px-12",
                     )}
                   >

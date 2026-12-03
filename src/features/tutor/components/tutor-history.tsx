@@ -125,7 +125,7 @@ export function TutorHistory({
         align="start"
         collisionPadding={12}
         aria-label="Conversation history"
-        className="popover-motion z-40 w-[min(20.5rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-popover text-popover-foreground shadow-sm"
+        className="z-40 w-[min(20.5rem,calc(100vw-1.5rem))] origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-sm data-[state=closed]:animate-[popover-out_140ms_var(--ease-out)_both] data-[state=open]:animate-[popover-in_180ms_var(--ease-out)_both] motion-reduce:data-[state=closed]:animate-[fade-out_140ms_var(--ease-out)_both] motion-reduce:data-[state=open]:animate-[fade-in_180ms_var(--ease-out)_both]"
       >
         <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
           {searching ? (
