@@ -245,10 +245,10 @@ export function MaterialTutor({
           }
         }}
         className={cn(
-          "fixed inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-surface outline-none motion-reduce:transform-none max-xl:transition-[transform,opacity,visibility] max-xl:duration-300 max-xl:ease-[var(--ease-drawer)] xl:static xl:z-auto xl:w-[21.5rem] xl:shrink-0 xl:border-l xl:border-border xl:transition-[opacity,transform] xl:duration-220 xl:ease-[var(--ease-out)] 2xl:w-[22.5rem]",
+          "fixed inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-surface outline-none motion-reduce:transition-[opacity,visibility] motion-reduce:duration-150 max-xl:transition-[transform,opacity,visibility] max-xl:duration-300 max-xl:ease-[var(--ease-drawer)] xl:static xl:z-auto xl:w-[21.5rem] xl:shrink-0 xl:border-l xl:border-border xl:transition-[margin,transform,opacity,visibility] xl:duration-300 xl:ease-[var(--ease-drawer)] 2xl:w-[22.5rem]",
           open
-            ? "max-xl:visible max-xl:translate-y-0 max-xl:opacity-100 xl:flex xl:translate-x-0 xl:opacity-100 xl:starting:translate-x-5 xl:starting:opacity-0"
-            : "max-xl:pointer-events-none max-xl:invisible max-xl:translate-y-full max-xl:opacity-0 xl:hidden",
+            ? "visible opacity-100 max-xl:translate-y-0 xl:mr-0 xl:translate-x-0"
+            : "pointer-events-none invisible opacity-0 motion-reduce:translate-x-0 motion-reduce:translate-y-0 max-xl:translate-y-full xl:-mr-[21.5rem] xl:translate-x-full 2xl:-mr-[22.5rem]",
         )}
       >
         <div

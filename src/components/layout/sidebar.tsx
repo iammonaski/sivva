@@ -33,7 +33,7 @@ export function Sidebar() {
             aria-current={currentPage ? "page" : undefined}
             aria-label={item.label}
             className={cn(
-              "flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs leading-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:min-h-9 lg:w-full lg:text-sm",
+              "flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-xs leading-4 whitespace-nowrap transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:scale-[0.98] motion-reduce:active:scale-100 lg:min-h-9 lg:w-full lg:text-sm",
               collapsed ? "lg:px-0" : "lg:justify-start lg:gap-2.5 lg:px-2.5",
               currentPage || (active && collapsed)
                 ? "bg-accent font-medium text-accent-foreground"
@@ -65,13 +65,13 @@ export function Sidebar() {
         aria-label="Workspace sidebar"
         data-collapsed={collapsed}
         className={cn(
-          "relative z-10 hidden h-full min-w-0 shrink-0 flex-col border-r border-border bg-background p-3 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex dark:bg-surface",
+          "relative z-10 hidden h-full min-w-0 shrink-0 flex-col overflow-hidden border-r border-border bg-background p-3 transition-[width] duration-220 ease-[var(--ease-out)] motion-reduce:transition-none lg:flex dark:bg-surface",
           collapsed ? "lg:w-18" : "lg:w-56",
         )}
       >
         <div
           className={cn(
-            "flex shrink-0 items-center gap-1 lg:mb-5 lg:min-h-11 lg:justify-between lg:rounded-md lg:border lg:border-border lg:bg-surface lg:px-1.5 dark:lg:bg-muted/50",
+            "flex shrink-0 items-center gap-1 transition-[background-color,border-color] duration-200 ease-[var(--ease-out)] lg:mb-5 lg:min-h-11 lg:justify-between lg:rounded-md lg:border lg:border-border lg:bg-surface lg:px-1.5 dark:lg:bg-muted/50",
             collapsed &&
               "lg:justify-center lg:border-transparent lg:bg-transparent lg:px-0 dark:lg:bg-transparent",
           )}
@@ -116,7 +116,7 @@ export function Sidebar() {
           className="min-w-0 lg:-mx-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-1 lg:pb-2"
         >
           {!collapsed && (
-            <p className="mb-1.5 hidden px-2.5 text-xs font-medium text-muted-foreground lg:block">
+            <p className="mb-1.5 hidden animate-[fade-in_180ms_var(--ease-out)_both] px-2.5 text-xs font-medium text-muted-foreground lg:block">
               Workspace
             </p>
           )}
@@ -130,7 +130,7 @@ export function Sidebar() {
           {!collapsed && (isPending || session?.user) && (
             <section
               aria-labelledby="recent-documents-heading"
-              className="mt-4 hidden border-t border-border pt-4 lg:block"
+              className="mt-4 hidden animate-[fade-in_180ms_var(--ease-out)_both] border-t border-border pt-4 lg:block"
             >
               <h2
                 id="recent-documents-heading"
@@ -173,7 +173,7 @@ export function Sidebar() {
                           title={material.title}
                           aria-current={currentPage ? "page" : undefined}
                           className={cn(
-                            "flex min-h-8 min-w-0 items-center gap-2.5 rounded-sm px-2.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                            "flex min-h-8 min-w-0 items-center gap-2.5 rounded-sm px-2.5 text-xs transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:scale-[0.98] motion-reduce:active:scale-100",
                             currentPage
                               ? "bg-accent font-medium text-accent-foreground"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground",
