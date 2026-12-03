@@ -545,6 +545,10 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
         <MaterialTutor
           materialId={materialId}
           linkedChatId={location.chatId}
+          onChatChange={(chatId, replace) => {
+            if (!replace) setTutorPreference(true);
+            navigate({ view: "chat", chatId }, replace);
+          }}
           docked={docked}
           open={tutorOpen}
           suggestion={suggestion}

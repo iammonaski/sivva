@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { conversations, materials } from "@/lib/db/schema";
 import type { ConversationMessage } from "@/lib/db/schema/conversations";
 import { streamTutorAnswer } from "@/lib/ai/gemini-tutor";
+import { getStudyGuide } from "@/features/analysis/services/analysis-service";
 import { TutorError } from "../tutor-error";
 import {
   citationSchema,
@@ -14,7 +15,38 @@ import {
   type TutorAnswer,
   type TutorEvent,
 } from "../schemas/tutor";
-import { requireTutorMaterial, retrieveSources } from "./retrieval-service";
+import {
+  retrieveDocumentSources,
+  requireTutorMaterial,
+  retrieveSources,
+} from "./retrieval-service";
+import { isDocumentWideStarter } from "../schemas/tutor-starters";
+
+type CompletedTurn = Extract<TutorEvent, { type: "done" }>;
+
+function findCompletedTurn({
+  messages,
+  id,
+  turnId,
+  question,
+}: {
+  messages: ReturnType<typeof messagesSchema.parse>;
+  id: string;
+  turnId: string;
+  question: string;
+}): CompletedTurn | undefined {
+  const index = messages.findIndex((message) => message.role === "user" && message.id === turnId);
+  if (index === -1) return;
+  const answer = messages[index + 1];
+  if (messages[index].content !== question || answer?.role !== "assistant") {
+    throw new TutorError("INVALID_INPUT", "This turn ID was already used for another question.");
+  }
+  return { type: "done", conversationId: id, message: answer };
+}
+
+async function* replayTurn(turn: CompletedTurn): AsyncGenerator<TutorEvent> {
+  yield turn;
+}
 
 export function validateTutorAnswer({
   answer,
@@ -87,6 +119,20 @@ export async function getConversation({
   conversationId: string;
 }) {
   await requireTutorMaterial({ materialId, userId });
+  const conversation = await findConversation({ materialId, userId, conversationId });
+  if (!conversation) throw new TutorError("NOT_FOUND", "Conversation not found or access denied.");
+  return conversation;
+}
+
+async function findConversation({
+  materialId,
+  userId,
+  conversationId,
+}: {
+  materialId: string;
+  userId: string;
+  conversationId: string;
+}) {
   const [conversation] = await db
     .select({
       id: conversations.id,
@@ -105,7 +151,7 @@ export async function getConversation({
       ),
     )
     .limit(1);
-  if (!conversation) throw new TutorError("NOT_FOUND", "Conversation not found or access denied.");
+  if (!conversation) return;
   const parsed = messagesSchema.safeParse(conversation.messages);
   if (!parsed.success)
     throw new TutorError("PERSISTENCE_ERROR", "The conversation could not be read.");
@@ -130,35 +176,57 @@ export async function prepareTutorTurn({
   userId,
   question,
   conversationId,
+  turnId,
   signal,
 }: {
   materialId: string;
   userId: string;
   question: string;
   conversationId?: string;
+  turnId?: string;
   signal: AbortSignal;
 }): Promise<AsyncGenerator<TutorEvent>> {
-  const parsed = tutorRequestSchema.safeParse({ question, conversationId });
+  const parsed = tutorRequestSchema.safeParse({ question, conversationId, turnId });
   if (!parsed.success)
-    throw new TutorError(
-      "INVALID_INPUT",
-      "Enter a question of 1–2,000 characters and a valid conversation ID.",
-    );
+    throw new TutorError("INVALID_INPUT", "Enter a question of 1–2,000 characters and valid IDs.");
   question = parsed.data.question;
+  const requestId = parsed.data.turnId ?? crypto.randomUUID();
+  // The first turn also names its conversation, so replay can find it even if
+  // the original client never received a conversation ID.
+  const id = parsed.data.conversationId ?? requestId;
   await requireTutorMaterial({ materialId, userId });
-  const existing = conversationId
-    ? await getConversation({ materialId, userId, conversationId })
-    : null;
+  const existing = await findConversation({ materialId, userId, conversationId: id });
+  if (parsed.data.conversationId && !existing)
+    throw new TutorError("NOT_FOUND", "Conversation not found or access denied.");
   const messages = existing?.messages ?? [];
+  const completed = findCompletedTurn({ messages, id, turnId: requestId, question });
+  if (completed) return replayTurn(completed);
+  if (existing && !parsed.data.conversationId)
+    throw new TutorError("INVALID_INPUT", "This turn ID was already used.");
   if (messages.length >= 100)
     throw new TutorError("CONFLICT", "This conversation is full. Start a new conversation.");
-  // The previous user question helps lexical retrieval resolve short follow-ups.
   const lastQuestion = messages.findLast((message) => message.role === "user")?.content;
-  const sources = await retrieveSources({
-    materialId,
-    userId,
-    question: lastQuestion ? `${question}\n${lastQuestion}` : question,
-  });
+  const documentWide = isDocumentWideStarter(question);
+  const [sources, guide] = documentWide
+    ? await Promise.all([
+        retrieveDocumentSources({ materialId, userId }),
+        getStudyGuide({ id: materialId, userId }),
+      ])
+    : [
+        await retrieveSources({
+          materialId,
+          userId,
+          question: lastQuestion ? `${question}\n${lastQuestion}` : question,
+        }),
+        null,
+      ];
+  const studyGuide = guide
+    ? {
+        overview: guide.overview.slice(0, 2_000),
+        keyConcepts: guide.keyConcepts.slice(0, 12).map(({ term }) => term.slice(0, 120)),
+        keyTerms: guide.keyTerms.slice(0, 12).map((term) => term.slice(0, 120)),
+      }
+    : undefined;
   if (signal.aborted) throw new TutorError("CANCELLED", "The tutor request was cancelled.");
   return completeTurn();
 
@@ -175,6 +243,7 @@ export async function prepareTutorTurn({
         question,
         history: promptHistory(messages),
         sources,
+        studyGuide,
         signal,
       })) {
         if (signal.aborted) throw new TutorError("CANCELLED", "The tutor request was cancelled.");
@@ -203,13 +272,13 @@ export async function prepareTutorTurn({
       createdAt,
     };
     const exchange = [
-      { id: crypto.randomUUID(), role: "user" as const, content: question, createdAt },
+      { id: requestId, role: "user" as const, content: question, createdAt },
       assistant,
     ];
     const nextMessages = messagesSchema.parse([...messages, ...exchange]);
-    const id = conversationId ?? crypto.randomUUID();
+    let saved: CompletedTurn | undefined;
     try {
-      await db.transaction(async (tx) => {
+      saved = await db.transaction(async (tx) => {
         // No locks across provider calls. Serialize saves with deletion and other
         // turns, then reject a stale history instead of overwriting an exchange.
         const [material] = await tx
@@ -225,32 +294,38 @@ export async function prepareTutorTurn({
         if (material.status !== "ready")
           throw new TutorError("NOT_READY", "The material is no longer ready for questions.");
         if (signal.aborted) throw new TutorError("CANCELLED", "The tutor request was cancelled.");
-        if (existing) {
-          const owned = and(
-            eq(conversations.id, id),
-            eq(conversations.materialId, materialId),
-            eq(conversations.userId, userId),
-          );
-          const [current] = await tx
-            .select({ messages: conversations.messages })
-            .from(conversations)
-            .where(owned)
-            .for("update");
-          if (!current)
-            throw new TutorError("NOT_FOUND", "Conversation not found or access denied.");
-          // Parse both histories into canonical key order: PostgreSQL JSONB
-          // does not preserve the object-key ordering of the original input.
-          const canonical = messagesSchema.safeParse(current.messages);
-          if (!canonical.success || JSON.stringify(canonical.data) !== JSON.stringify(messages))
+        const owned = and(
+          eq(conversations.id, id),
+          eq(conversations.materialId, materialId),
+          eq(conversations.userId, userId),
+        );
+        const [current] = await tx
+          .select({ messages: conversations.messages })
+          .from(conversations)
+          .where(owned)
+          .for("update");
+        if (current) {
+          // JSONB does not preserve key order. Compare canonical histories.
+          const canonical = messagesSchema.parse(current.messages);
+          const completed = findCompletedTurn({
+            messages: canonical,
+            id,
+            turnId: requestId,
+            question,
+          });
+          if (completed) return completed;
+          if (!existing || JSON.stringify(canonical) !== JSON.stringify(messages))
             throw new TutorError(
               "CONFLICT",
-              "This conversation changed while answering. Reload it and try again.",
+              "This conversation changed while answering. Try again with the latest history.",
             );
           await tx
             .update(conversations)
             .set({ messages: nextMessages, updatedAt: new Date() })
             .where(owned);
         } else {
+          if (existing)
+            throw new TutorError("NOT_FOUND", "Conversation not found or access denied.");
           await tx.insert(conversations).values({
             id,
             materialId,
@@ -268,6 +343,6 @@ export async function prepareTutorTurn({
         { cause },
       );
     }
-    yield { type: "done", conversationId: id, message: assistant };
+    yield saved ?? { type: "done", conversationId: id, message: assistant };
   }
 }

@@ -25,35 +25,37 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StudyText } from "@/components/shared/study-text";
 import type { SourceReference } from "@/features/materials/client/study-location";
-import { tutorRequestSchema } from "../schemas/tutor";
-import { readTutorStream } from "../client/read-tutor-stream";
+import { tutorRequestSchema, type TutorRequest } from "../schemas/tutor";
+import { readTutorStream, TutorStreamError } from "../client/read-tutor-stream";
 import { TutorComposer } from "./tutor-composer";
+import { tutorStarterPrompts } from "../schemas/tutor-starters";
 import { TutorHistory } from "./tutor-history";
 
 type Conversation = inferRouterOutputs<AppRouter>["tutor"]["getConversation"];
 type Citation = NonNullable<Conversation["messages"][number]["citations"]>[number];
+type TurnRequest = TutorRequest & { turnId: string };
+
+type FailedTurn = { input: TurnRequest; message: string; uncertain: boolean };
+
+function describeFailure(cause: unknown, stopped: boolean) {
+  if (stopped) return { message: "Answer stopped.", uncertain: true };
+  if (cause instanceof TutorStreamError) {
+    return {
+      message: cause.message,
+      uncertain: cause.code === "PERSISTENCE_ERROR" || (!cause.code && (cause.status ?? 0) >= 500),
+    };
+  }
+  return {
+    message: "The connection was interrupted before the answer was confirmed.",
+    uncertain: true,
+  };
+}
 
 const newChatOptions = [
-  {
-    label: "Summarize these notes",
-    prompt: "Summarize the main ideas and key takeaways in these notes.",
-    icon: ListBullets,
-  },
-  {
-    label: "Explain a difficult concept",
-    prompt: "Explain the hardest concept in these notes in simple terms.",
-    icon: Lightbulb,
-  },
-  {
-    label: "Quiz me on key ideas",
-    prompt: "Ask me a practice question based on these notes to test my understanding.",
-    icon: CheckCircle,
-  },
-  {
-    label: "List key terms & definitions",
-    prompt: "List the most important terms and definitions from these notes.",
-    icon: BookOpen,
-  },
+  { label: "Summarize these notes", prompt: tutorStarterPrompts.summarize, icon: ListBullets },
+  { label: "Explain a difficult concept", prompt: tutorStarterPrompts.explain, icon: Lightbulb },
+  { label: "Quiz me on key ideas", prompt: tutorStarterPrompts.quiz, icon: CheckCircle },
+  { label: "List key terms & definitions", prompt: tutorStarterPrompts.terms, icon: BookOpen },
 ];
 const iconControl = "text-muted-foreground hover:text-foreground";
 const replyText =
@@ -123,7 +125,8 @@ function QuestionBubble({ text, createdAt }: { text: string; createdAt?: string 
 
 export function TutorChat({
   materialId,
-  linkedChatId,
+  linkedChatId: conversationId,
+  onChatChange,
   open,
   suggestion,
   onSource,
@@ -133,6 +136,7 @@ export function TutorChat({
 }: {
   materialId: string;
   linkedChatId: string | null;
+  onChatChange: (id: string | null, replace?: boolean) => void;
   open: boolean;
   suggestion: { text: string } | null;
   onSource: (reference: SourceReference) => void;
@@ -141,11 +145,12 @@ export function TutorChat({
   onClose: () => void;
 }) {
   const utils = trpc.useUtils();
-  const [conversationId, setConversationId] = useState(linkedChatId);
-  const [pending, setPending] = useState<{ question: string; text: string } | null>(null);
+  const [pendingTurn, setPending] = useState<{ input: TurnRequest; text: string } | null>(null);
+  const pending =
+    pendingTurn?.input.conversationId === (conversationId ?? undefined) ? pendingTurn : null;
+  const [failedTurn, setFailed] = useState<FailedTurn | null>(null);
   const [snapshot, setSnapshot] = useState<Conversation | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [needsReload, setNeedsReload] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -153,6 +158,8 @@ export function TutorChat({
   const controller = useRef<AbortController | null>(null);
   const messageList = useRef<HTMLDivElement>(null);
   const followMessages = useRef(true);
+  const previousChat = useRef(conversationId);
+  const keepDraftFor = useRef<string | null>(null);
   const list = trpc.tutor.listConversations.useQuery({ materialId }, { enabled: open });
   const history = trpc.tutor.getConversation.useQuery(
     { materialId, conversationId: conversationId ?? "" },
@@ -164,9 +171,15 @@ export function TutorChat({
       ? snapshot
       : history.data;
   const messages = conversationId ? (saved?.messages ?? []) : [];
+  const failed =
+    failedTurn &&
+    failedTurn.input.conversationId === (conversationId ?? undefined) &&
+    !messages.some((message) => message.id === failedTurn.input.turnId)
+      ? failedTurn
+      : null;
   const historyPending = conversationId !== null && history.isLoading && !saved;
   const full = messages.length >= 100;
-  const sendDisabled = historyPending || !!history.error || needsReload || reloading || full;
+  const sendDisabled = !!pendingTurn || !!failed || (conversationId !== null && !saved) || full;
   const chatTitle = saved ? saved.title?.trim() || "Untitled chat" : "New chat";
 
   useEffect(
@@ -176,41 +189,45 @@ export function TutorChat({
     [],
   );
   useEffect(() => {
+    if (previousChat.current === conversationId) return;
+    previousChat.current = conversationId;
+    followMessages.current = true;
+    setError(null);
+    setActiveCitation(null);
+    if (keepDraftFor.current !== conversationId || conversationId === null) {
+      setResetKey((key) => key + 1);
+    }
+    keepDraftFor.current = null;
+  }, [conversationId]);
+  useEffect(() => {
     const container = messageList.current;
     if (open && container && followMessages.current) container.scrollTop = container.scrollHeight;
-  }, [open, pending, messages.length, historyPending]);
+  }, [open, pending, failed, messages.length, historyPending, conversationId]);
 
   async function reloadHistory() {
+    if (!conversationId || reloading) return;
     setReloading(true);
     try {
-      await utils.tutor.listConversations.fetch({ materialId }, { staleTime: 0 });
-      if (conversationId)
-        await utils.tutor.getConversation.fetch({ materialId, conversationId }, { staleTime: 0 });
-      setSnapshot(null);
-      setNeedsReload(false);
-      setError(null);
-    } catch {
-      setError(
-        "Conversation history could not be refreshed. Try again before sending another question.",
-      );
+      await history.refetch();
     } finally {
       setReloading(false);
     }
   }
 
   function selectConversation(id: string | null) {
-    if (controller.current || reloading) return;
+    if (controller.current) return;
     followMessages.current = true;
-    setConversationId(id);
-    setSnapshot(null);
+    onChatChange(id);
     setError(null);
-    setNeedsReload(false);
     setActiveCitation(null);
-    setResetKey((key) => key + 1);
+    if (id === null) {
+      setFailed((current) => (current?.input.conversationId ? current : null));
+      if (conversationId === null) setResetKey((key) => key + 1);
+    }
   }
 
   function submitQuestion(rawQuestion: string) {
-    if (controller.current || pending || sendDisabled) return false;
+    if (controller.current || sendDisabled) return false;
     const input = tutorRequestSchema.safeParse({
       question: rawQuestion,
       ...(conversationId ? { conversationId } : {}),
@@ -219,17 +236,19 @@ export function TutorChat({
       setError("Enter a question of 1–2,000 characters.");
       return false;
     }
-    void streamQuestion(input.data);
+    void streamQuestion({ ...input.data, turnId: crypto.randomUUID() });
     return true;
   }
 
-  async function streamQuestion(input: ReturnType<typeof tutorRequestSchema.parse>) {
+  async function streamQuestion(input: TurnRequest) {
+    if (controller.current) return;
     const requestController = new AbortController();
     controller.current = requestController;
     followMessages.current = true;
     setError(null);
+    setFailed(null);
     setActiveCitation(null);
-    setPending({ question: input.question, text: "" });
+    setPending({ input, text: "" });
     try {
       const response = await fetch(
         `/api/materials/${encodeURIComponent(materialId)}/tutor/stream`,
@@ -246,35 +265,37 @@ export function TutorChat({
         onDelta: (text) =>
           setPending((current) => (current ? { ...current, text: current.text + text } : null)),
       });
-      // Keep the confirmed exchange visible while the persisted history refetches.
+      const query = { materialId, conversationId: result.conversationId };
+      const cached = utils.tutor.getConversation.getData(query);
+      const current = cached && cached.messages.length >= messages.length ? cached : saved;
+      const previous = current?.messages ?? [];
+      const updated = previous.some((message) => message.id === input.turnId)
+        ? previous
+        : [
+            ...previous,
+            {
+              id: input.turnId,
+              role: "user" as const,
+              content: input.question,
+              createdAt: result.message.createdAt,
+            },
+            result.message,
+          ];
+      // Hold the acknowledged exchange even if the history refresh fails.
       setSnapshot({
         id: result.conversationId,
-        title: saved?.title ?? input.question.slice(0, 100),
-        updatedAt: new Date(),
-        messages: [
-          ...messages,
-          {
-            id: crypto.randomUUID(),
-            role: "user",
-            content: input.question,
-            createdAt: new Date().toISOString(),
-          },
-          result.message,
-        ],
+        title: current?.title ?? input.question.slice(0, 80),
+        updatedAt: new Date(result.message.createdAt),
+        messages: updated,
       });
-      setConversationId(result.conversationId);
+      if (!input.conversationId && !new URL(window.location.href).searchParams.has("chat")) {
+        keepDraftFor.current = result.conversationId;
+        onChatChange(result.conversationId, true);
+      }
       void utils.tutor.listConversations.invalidate({ materialId });
-      void utils.tutor.getConversation.invalidate({
-        materialId,
-        conversationId: result.conversationId,
-      });
+      void utils.tutor.getConversation.invalidate(query);
     } catch (cause) {
-      setError(
-        requestController.signal.aborted
-          ? "Answer stopped. Partial text was discarded. Reload history to check whether a completed answer was saved."
-          : `${cause instanceof Error ? cause.message : "The tutor request failed."} Partial text was discarded. Reload history before retrying.`,
-      );
-      setNeedsReload(true);
+      setFailed({ input, ...describeFailure(cause, requestController.signal.aborted) });
     } finally {
       setPending(null);
       controller.current = null;
@@ -292,7 +313,7 @@ export function TutorChat({
           chats={list.data}
           loading={list.isLoading}
           failed={!!list.error}
-          disabled={!!pending || reloading}
+          disabled={!!pendingTurn}
           onRetry={() => void list.refetch()}
           onSelect={(id) => {
             if (id !== conversationId) selectConversation(id);
@@ -306,7 +327,7 @@ export function TutorChat({
             className={iconControl}
             title="New chat"
             aria-label="New chat"
-            disabled={!!pending || reloading}
+            disabled={!!pendingTurn}
             onClick={() => {
               selectConversation(null);
               setFocusKey((k) => k + 1);
@@ -348,11 +369,11 @@ export function TutorChat({
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-4/5" />
             </div>
-          ) : history.error && conversationId ? (
+          ) : history.error && conversationId && !saved ? (
             <p role="alert" className="text-sm text-destructive">
               {history.error.message}
             </p>
-          ) : messages.length === 0 && !pending ? (
+          ) : messages.length === 0 && !pending && !failed ? (
             <div className="mt-auto space-y-4 pt-6 pb-1">
               <div className="space-y-3">
                 <span className="grid size-11 place-items-center rounded-full bg-accent text-primary">
@@ -369,7 +390,7 @@ export function TutorChat({
                     <li key={option.label}>
                       <button
                         type="button"
-                        disabled={!!pending || reloading}
+                        disabled={sendDisabled}
                         onClick={() => void submitQuestion(option.prompt)}
                         className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 md:min-h-9"
                       >
@@ -479,9 +500,35 @@ export function TutorChat({
               );
             })
           )}
+          {failed && (
+            <>
+              <QuestionBubble text={failed.input.question} />
+              <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+                <p role="status">{failed.message}</p>
+                {failed.uncertain && (
+                  <p className="text-muted-foreground">
+                    Retry will recover the answer if it was already saved.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void streamQuestion(failed.input)}
+                  >
+                    Retry answer
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setFailed(null)}>
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
           {pending && (
             <>
-              <QuestionBubble text={pending.question} />
+              <QuestionBubble text={pending.input.question} />
               <article aria-label="Draft answer" className="space-y-3">
                 <LatticeLoader
                   status="working"
@@ -571,24 +618,21 @@ export function TutorChat({
             className="space-y-2 rounded-md border border-destructive/30 p-3 text-sm text-destructive"
           >
             <p>{error}</p>
-            {needsReload && !conversationId && (
-              <p className="text-muted-foreground">
-                Check the conversation list after reloading; an answer may have saved before the
-                connection ended.
-              </p>
-            )}
           </div>
         )}
-        {(needsReload || history.error) && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={reloading || !!pending}
-            onClick={() => void reloadHistory()}
-          >
-            {reloading ? "Refreshing history…" : "Reload history"}
-          </Button>
+        {conversationId && history.error && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {saved && <p role="status">Showing your last loaded messages.</p>}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={reloading}
+              onClick={() => void reloadHistory()}
+            >
+              {reloading ? "Refreshing history…" : "Reload history"}
+            </Button>
+          </div>
         )}
         {full && (
           <p role="status" className="text-sm text-muted-foreground">

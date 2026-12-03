@@ -14,13 +14,14 @@ Stage 6 provides the backend. Stage 7 adds the tabbed workspace and browser stre
 ```json
 {
   "question": "How does photosynthesis convert light into chemical energy?",
-  "conversationId": "optional-existing-conversation-uuid"
+  "conversationId": "optional-existing-conversation-uuid",
+  "turnId": "optional-client-generated-turn-uuid"
 }
 ```
 
-Omit `conversationId` to start a new conversation. If supplied, it must belong to both this material and the session user. Only the question and optional conversation ID are accepted; the client cannot submit history, owner IDs, or citations.
+Omit `conversationId` to start a new conversation. If supplied, it must belong to both this material and the session user. The browser supplies a fresh `turnId` for each new question and reuses it when retrying the same question. For a first turn, that ID doubles as the new conversation ID, so the server can replay the result even if the browser never received `done`. The client cannot submit history, owner IDs, or citations.
 
-The trimmed question is 1–2,000 characters. The body is capped at 16 KiB. Material and conversation IDs must be UUIDs.
+The trimmed question is 1–2,000 characters. The body is capped at 16 KiB. Material, conversation, and turn IDs must be UUIDs.
 
 ## Streaming response
 
@@ -48,7 +49,7 @@ The symbolic IDs above illustrate the fields; actual IDs are UUIDs. `done` is se
 
 Citation IDs `[S1]`–`[S6]` are local to each answer. The server resolves them only against that turn's retrieved chunks. Citation chips must use the returned page/heading metadata, not parse page numbers from model text. DOCX citations contain `sectionHeading` when available and omit `pageNumber`; sources without either still have a chunk ID and source excerpt.
 
-If the material does not support an answer, the final message has `grounding: "unsupported"`, no citations, and an explicit insufficient-information response. There is no external-knowledge fallback. No lexical matches skip Gemini entirely.
+If the material does not support an answer, the final message has `grounding: "unsupported"`, no citations, and an explicit insufficient-information response. There is no external-knowledge fallback. Specific questions with no lexical matches skip Gemini entirely.
 
 ### Errors
 
@@ -73,9 +74,9 @@ data: {"type":"error","code":"INVALID_OUTPUT","error":"The tutor returned invali
 
 ```
 
-On `error`, **discard provisional text** and show the safe error. EOF without `done` also means the client must not treat the provisional response as complete. Cancelling the reader/request aborts Gemini and prevents an unfinished exchange from being saved. A disconnect after the completed transaction may still leave a saved exchange; reload history before retrying if completion acknowledgement was lost.
+On `error` or EOF without `done`, **discard provisional text** but keep the question available. Cancelling the reader/request aborts Gemini; a transaction already committing may still save. Retry the same question with the same `turnId` and `conversationId` (or omit `conversationId` again for a first turn). If the exchange was saved, the server replies with the original `done` event without calling Gemini. Overlapping attempts may both generate text, but only one exchange is saved.
 
-A `CONFLICT` indicates another turn updated the same conversation while the answer was generated. Reload history before retrying. Locks are held only for the save, never across Gemini calls; a stale turn cannot overwrite a previously saved exchange. Deleting the material cascades history and causes an in-flight save to fail rather than resurrect records.
+A stale-history `CONFLICT` means a different turn updated the conversation while the answer was generated. Retrying uses the latest saved history. Locks are held only for the save, never across Gemini calls; a stale turn cannot overwrite a previously saved exchange. Deleting the material cascades history and causes an in-flight save to fail rather than resurrect records.
 
 ## History queries
 
@@ -88,7 +89,8 @@ The backend accepts up to 50 completed exchanges per conversation. Start a new o
 
 ## Retrieval and provider limits
 
-- Parameterized PostgreSQL English full-text search using the existing GIN index. Query lexemes are OR-matched and ranked, with stable chunk-order ties.
+- Specific questions use parameterized PostgreSQL English full-text search using the existing GIN index. Query lexemes are OR-matched and ranked, with stable chunk-order ties.
+- Built-in document-wide prompts use evenly sampled excerpts. The study guide provides orientation, but only original excerpts serve as citation evidence.
 - Up to six whole chunks, at most 18,000 source-content characters; genuine page/section boundaries are preserved.
 - Gemini timeout: 120 seconds. Output: 8,192 tokens, 16,000 answer characters. Provider SSE response cap: 1 MB.
 - No SDK, embeddings, new database migration, workers, retry loop, or fabricated answers.

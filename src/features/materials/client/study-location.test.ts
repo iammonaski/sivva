@@ -18,6 +18,19 @@ describe("material workspace locations", () => {
     expect(readStudyLocation(url.searchParams)).toMatchObject({ chatId, source: true, page: 4 });
     expect(readStudyLocation(new URLSearchParams("chat=invalid")).chatId).toBeNull();
   });
+  it("changes the active chat without losing the source or notes position", () => {
+    const chatId = "85568343-34bd-4e29-ae97-0a011adaaa25";
+    const params = new URLSearchParams("tab=topics&topic=kinematics&view=source&page=12");
+    updateStudyLocation(params, { view: "chat", chatId });
+    expect(readStudyLocation(params)).toMatchObject({
+      chatId,
+      section: "topics",
+      source: true,
+      page: 12,
+    });
+    updateStudyLocation(params, { view: "chat", chatId: null });
+    expect(readStudyLocation(params)).toMatchObject({ chatId: null, topic: "kinematics" });
+  });
   it("switches between a citation and the same selected notes topic", () => {
     const params = new URLSearchParams("tab=topics&topic=kinematics");
     updateStudyLocation(params, { view: "source", reference: { page: 12 } });

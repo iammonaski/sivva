@@ -4,6 +4,17 @@ import { MAX_ANSWER_CHARACTERS, tutorEventSchema, type TutorEvent } from "../sch
 const errorSchema = z.object({ error: z.string(), code: z.string().optional() });
 type CompletedTurn = Extract<TutorEvent, { type: "done" }>;
 
+export class TutorStreamError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "TutorStreamError";
+  }
+}
+
 export async function readTutorStream({
   response,
   onDelta,
@@ -15,14 +26,14 @@ export async function readTutorStream({
 }): Promise<CompletedTurn> {
   if (!response.ok) {
     const result = errorSchema.safeParse(await response.json().catch(() => null));
-    throw new Error(
-      result.success
-        ? result.data.error
-        : "The tutor request failed. Reload history before trying again.",
+    throw new TutorStreamError(
+      result.success ? result.data.error : "The tutor request could not be started.",
+      response.status,
+      result.success ? result.data.code : undefined,
     );
   }
   if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) {
-    throw new Error("The tutor response was interrupted. Reload history before trying again.");
+    throw new Error("The tutor response was interrupted.");
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -39,10 +50,7 @@ export async function readTutorStream({
       const { value, done } = await reader.read();
       if (signal.aborted) throw new DOMException("Request cancelled", "AbortError");
       totalBytes += value?.byteLength ?? 0;
-      if (totalBytes > 2_000_000)
-        throw new Error(
-          "The tutor response exceeded its limit. Reload history before trying again.",
-        );
+      if (totalBytes > 2_000_000) throw new Error("The tutor response exceeded its limit.");
       buffer += decoder.decode(value, { stream: !done });
       let boundary: RegExpExecArray | null;
       while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
@@ -61,7 +69,7 @@ export async function readTutorStream({
         if (!data) continue;
         const event = tutorEventSchema.parse(JSON.parse(data));
         if (name !== event.type) throw new Error("The tutor returned an invalid event.");
-        if (event.type === "error") throw new Error(event.error);
+        if (event.type === "error") throw new TutorStreamError(event.error, undefined, event.code);
         if (event.type === "done") {
           if (event.message.role !== "assistant")
             throw new Error("The tutor returned an invalid answer.");
@@ -72,10 +80,7 @@ export async function readTutorStream({
           throw new Error("The tutor answer exceeded its limit.");
         onDelta(event.text);
       }
-      if (done)
-        throw new Error(
-          "The response ended before confirmation. Reload history before trying again.",
-        );
+      if (done) throw new Error("The response ended before confirmation.");
     }
   } finally {
     signal.removeEventListener("abort", abort);

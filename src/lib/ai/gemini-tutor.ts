@@ -6,9 +6,7 @@ import {
   MAX_ANSWER_CHARACTERS,
   tutorAnswerSchema,
   type TutorAnswer,
-  type RetrievedSource,
 } from "@/features/tutor/schemas/tutor";
-import type { ConversationMessage } from "@/lib/db/schema/conversations";
 import { buildTutorPrompt, TUTOR_SYSTEM_PROMPT } from "./prompts/tutor";
 import { geminiClient, GeminiResponseTooLargeError } from "./gemini-client";
 
@@ -49,11 +47,9 @@ export async function* streamTutorAnswer({
   question,
   history,
   sources,
+  studyGuide,
   signal,
-}: {
-  question: string;
-  history: ConversationMessage[];
-  sources: RetrievedSource[];
+}: Parameters<typeof buildTutorPrompt>[0] & {
   signal: AbortSignal;
 }): AsyncGenerator<GeminiTutorEvent> {
   const streamController = new AbortController();
@@ -67,7 +63,10 @@ export async function* streamTutorAnswer({
     const stream = await geminiClient.models.generateContentStream({
       model: env.GEMINI_MODEL,
       contents: [
-        { role: "user", parts: [{ text: buildTutorPrompt({ question, history, sources }) }] },
+        {
+          role: "user",
+          parts: [{ text: buildTutorPrompt({ question, history, sources, studyGuide }) }],
+        },
       ],
       config: {
         systemInstruction: TUTOR_SYSTEM_PROMPT,

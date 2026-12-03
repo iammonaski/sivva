@@ -37,9 +37,13 @@ export function updateStudyLocation(
   params: URLSearchParams,
   change:
     | { view: "notes"; section?: NotesSection; topic?: string }
-    | { view: "source"; reference?: SourceReference },
+    | { view: "source"; reference?: SourceReference }
+    | { view: "chat"; chatId: string | null },
 ) {
-  if (change.view === "source") {
+  if (change.view === "chat") {
+    if (change.chatId) params.set("chat", change.chatId);
+    else params.delete("chat");
+  } else if (change.view === "source") {
     params.set("view", "source");
     if (change.reference) {
       params.delete("page");

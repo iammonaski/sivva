@@ -1,3 +1,4 @@
+import { gemini, resetGemini } from "../../../../mocks/gemini";
 import { storage } from "../../../../mocks/storage";
 import { transport } from "../../../../mocks/transport";
 import { tutorProvider, resetTutorProvider } from "../../../../mocks/gemini-tutor";
@@ -15,8 +16,9 @@ import {
 import { TutorError } from "@/features/tutor/tutor-error";
 import { tutorRouter } from "@/server/trpc/routers/tutor-router";
 import { tutorEventSchema } from "@/features/tutor/schemas/tutor";
+import { tutorStarterPrompts } from "@/features/tutor/schemas/tutor-starters";
+import { readTutorStream } from "@/features/tutor/client/read-tutor-stream";
 import { conversations } from "@/lib/db/schema/conversations";
-import { gemini, resetGemini } from "../../../../mocks/gemini";
 import { createAnalysis } from "../../../../mocks/analysis-fixtures";
 import { createCallerContext } from "../../../../mocks/trpc-context";
 import {
@@ -821,6 +823,7 @@ async function tutorTurn(input: {
   materialId: string;
   userId: string;
   conversationId?: string;
+  turnId?: string;
   question?: string;
 }) {
   return Array.fromAsync(
@@ -910,6 +913,71 @@ describe("grounded tutor retrieval and persistence", () => {
     await deleteMaterial({ id: input.materialId, userId: owner });
     expect(await db.select().from(conversations)).toEqual([]);
   });
+  it("answers document-wide starters from excerpts spread across the notes", async () => {
+    const input = await readyTutorMaterial();
+    const [document] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.materialId, input.materialId));
+    await db.delete(chunks).where(eq(chunks.materialId, input.materialId));
+    await db.insert(chunks).values(
+      Array.from({ length: 12 }, (_, chunkIndex) => ({
+        documentId: document.id,
+        materialId: input.materialId,
+        content: `Photosynthesis excerpt ${chunkIndex + 1}`,
+        chunkIndex,
+        pageNumber: chunkIndex + 1,
+      })),
+    );
+    const events = await tutorTurn({ ...input, question: tutorStarterPrompts.summarize });
+    expect(events.at(-1)).toMatchObject({
+      type: "done",
+      message: { grounding: "source-grounded" },
+    });
+    const prompt = tutorProvider.streamTutorAnswer.mock.calls[0][0];
+    expect(prompt.sources.map(({ pageNumber }) => pageNumber)).toEqual([1, 3, 5, 7, 9, 11]);
+    expect(prompt.studyGuide?.overview).toBeTruthy();
+  });
+
+  it("replays a saved follow-up without invoking Gemini again", async () => {
+    const input = await readyTutorMaterial();
+    const first = (await tutorTurn(input)).at(-1)!;
+    if (first.type !== "done") throw new Error("No completion");
+    const followUp = {
+      ...input,
+      conversationId: first.conversationId,
+      turnId: crypto.randomUUID(),
+    };
+    const result = (await tutorTurn(followUp)).at(-1);
+    expect(await tutorTurn(followUp)).toEqual([result]);
+    expect(tutorProvider.streamTutorAnswer).toHaveBeenCalledTimes(2);
+    const history = await getConversation(followUp);
+    expect(history.messages).toHaveLength(4);
+    expect(history.messages[2].id).toBe(followUp.turnId);
+    await expect(tutorTurn({ ...followUp, question: "Another question" })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+  });
+
+  it("does not duplicate a first turn when two attempts overlap", async () => {
+    const input = await readyTutorMaterial();
+    const turnId = crypto.randomUUID();
+    const request = {
+      ...input,
+      turnId,
+      question: "What is photosynthesis?",
+      signal: new AbortController().signal,
+    };
+    const [first, retry] = await Promise.all([
+      prepareTutorTurn(request),
+      prepareTutorTurn(request),
+    ]);
+    const results = await Promise.all([Array.fromAsync(first), Array.fromAsync(retry)]);
+    expect(results[0].at(-1)).toEqual(results[1].at(-1));
+    expect(await listConversations(input)).toHaveLength(1);
+    expect((await getConversation({ ...input, conversationId: turnId })).messages).toHaveLength(2);
+  });
+
   it("returns an explicit unsupported response without calling Gemini for no matches", async () => {
     const input = await readyTutorMaterial();
     const events = await tutorTurn({ ...input, question: "unrelatedquasar" });
@@ -1076,6 +1144,36 @@ describe("tutor HTTP streaming and tRPC history", () => {
         .listConversations({ materialId: input.materialId }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
+  it("recovers a committed first exchange when its confirmation never reaches the client", async () => {
+    const input = await readyTutorMaterial();
+    const body = { question: "What is photosynthesis?", turnId: crypto.randomUUID() };
+    const first = await tutorPOST(
+      tutorRequest(input.materialId, body),
+      tutorParams(input.materialId),
+    );
+    const frames = (await first.text()).split("\n\n");
+    const interrupted = new Response(`${frames[0]}\n\n`, { headers: first.headers });
+    const signal = new AbortController().signal;
+    const onDelta = vi.fn();
+    await expect(readTutorStream({ response: interrupted, signal, onDelta })).rejects.toThrow(
+      "before confirmation",
+    );
+    expect(onDelta).toHaveBeenCalled();
+    const retry = await tutorPOST(
+      tutorRequest(input.materialId, body),
+      tutorParams(input.materialId),
+    );
+    onDelta.mockClear();
+    const done = await readTutorStream({ response: retry, signal, onDelta });
+    expect(done).toMatchObject({ conversationId: body.turnId });
+    expect(onDelta).not.toHaveBeenCalled();
+    const history = await getConversation({ ...input, conversationId: done.conversationId });
+    expect(history.messages).toHaveLength(2);
+    expect(history.messages[1]).toEqual(done.message);
+    expect(await listConversations(input)).toHaveLength(1);
+    expect(tutorProvider.streamTutorAnswer).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects origin, session, malformed input, foreign ownership and unready material before streaming", async () => {
     const input = await readyTutorMaterial();
     expect(

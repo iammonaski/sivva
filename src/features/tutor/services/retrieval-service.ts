@@ -71,6 +71,52 @@ export async function retrieveSources({
     )
     .orderBy(desc(rank), chunks.chunkIndex)
     .limit(MAX_RETRIEVED_CHUNKS);
+  return withinContextBudget(rows);
+}
+
+export async function retrieveDocumentSources({
+  materialId,
+  userId,
+}: {
+  materialId: string;
+  userId: string;
+}): Promise<RetrievedSource[]> {
+  // A broad prompt has no useful search terms. Sample across the document
+  // rather than giving all six slots to its introduction.
+  const sampled = db
+    .select({
+      chunkId: chunks.id,
+      content: chunks.content,
+      pageNumber: chunks.pageNumber,
+      sectionHeading: chunks.sectionHeading,
+      index: chunks.chunkIndex,
+      bucket: sql<number>`ntile(${MAX_RETRIEVED_CHUNKS}) over (order by ${chunks.chunkIndex})`.as(
+        "source_bucket",
+      ),
+    })
+    .from(chunks)
+    .innerJoin(materials, eq(chunks.materialId, materials.id))
+    .where(
+      and(
+        eq(materials.id, materialId),
+        eq(materials.userId, userId),
+        eq(materials.status, "ready"),
+      ),
+    )
+    .as("sampled_sources");
+  const rows = await db
+    .selectDistinctOn([sampled.bucket], {
+      chunkId: sampled.chunkId,
+      content: sampled.content,
+      pageNumber: sampled.pageNumber,
+      sectionHeading: sampled.sectionHeading,
+    })
+    .from(sampled)
+    .orderBy(sampled.bucket, sampled.index);
+  return withinContextBudget(rows);
+}
+
+function withinContextBudget(rows: RetrievedSource[]) {
   let characters = 0;
   const sources: RetrievedSource[] = [];
   for (const row of rows) {

@@ -5,7 +5,9 @@ export const MAX_ANSWER_CHARACTERS = 16_000;
 export const tutorRequestSchema = z.strictObject({
   question: z.string().trim().min(1).max(MAX_QUESTION_CHARACTERS),
   conversationId: z.uuid().optional(),
+  turnId: z.uuid().optional(),
 });
+export type TutorRequest = z.infer<typeof tutorRequestSchema>;
 export const conversationInputSchema = z.strictObject({
   materialId: z.uuid(),
   conversationId: z.uuid(),

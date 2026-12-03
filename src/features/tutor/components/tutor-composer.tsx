@@ -1,39 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { BookOpen, CheckCircle, Lightbulb, ListBullets, Plus } from "@phosphor-icons/react";
+import { Plus } from "@phosphor-icons/react";
 import { MAX_QUESTION_CHARACTERS } from "../schemas/tutor";
+import { tutorStarters } from "./tutor-starters";
 
-const starters = [
-  {
-    command: "summarize",
-    label: "Summarize notes",
-    description: "Main ideas and takeaways",
-    prompt: "Summarize the main ideas and key takeaways in these notes.",
-    icon: ListBullets,
-  },
-  {
-    command: "explain",
-    label: "Explain concept",
-    description: "Explain the hardest concept",
-    prompt: "Explain the hardest concept in these notes in simple terms.",
-    icon: Lightbulb,
-  },
-  {
-    command: "quiz",
-    label: "Practice question",
-    description: "Practice question from notes",
-    prompt: "Ask me a practice question based on these notes to test my understanding.",
-    icon: CheckCircle,
-  },
-  {
-    command: "terms",
-    label: "Key definitions",
-    description: "Important terms & definitions",
-    prompt: "List the most important terms and definitions from these notes.",
-    icon: BookOpen,
-  },
-];
+function appendPrompt(draft: string, prompt: string) {
+  const separator = draft.trim() && !/\s$/.test(draft) ? "\n" : "";
+  const next = `${draft}${separator}${prompt}`;
+  return next.length <= MAX_QUESTION_CHARACTERS ? next : null;
+}
 
 export function TutorComposer({
   busy,
@@ -59,38 +35,47 @@ export function TutorComposer({
   const [draft, setDraft] = useState("");
   const [menu, setMenu] = useState<"starters" | "typing" | null>(null);
   const [active, setActive] = useState(0);
+  const [insertError, setInsertError] = useState(false);
+  const lastSuggestion = useRef<typeof suggestion>(null);
+  const lastResetKey = useRef(resetKey);
   const token = menu === "typing" ? /(^|\s)([@/])([\w-]*)$/.exec(draft) : null;
   const slash = token?.[2] === "/";
   const query = token?.[3].toLowerCase() ?? "";
   const options = token
-    ? starters.filter(({ command, label }) =>
+    ? tutorStarters.filter(({ command, label }) =>
         slash ? command.startsWith(query) : label.toLowerCase().includes(query),
       )
-    : starters;
+    : tutorStarters;
   const menuOpen = menu === "starters" || token !== null;
   const canSend = !busy && !sendDisabled && draft.trim().length > 0;
 
   useEffect(() => {
+    if (lastResetKey.current === resetKey) return;
+    lastResetKey.current = resetKey;
     setDraft("");
     setMenu(null);
+    setInsertError(false);
   }, [resetKey]);
 
   useEffect(() => {
-    if (!suggestion) return;
-    setDraft((current) =>
-      current.trim() ? current : suggestion.text.slice(0, MAX_QUESTION_CHARACTERS),
-    );
+    if (!suggestion || suggestion === lastSuggestion.current) return;
+    lastSuggestion.current = suggestion;
+    const next = appendPrompt(draft, suggestion.text);
+    if (next !== null) setDraft(next);
+    setInsertError(next === null);
+    setMenu(null);
     input.current?.focus({ preventScroll: true });
-  }, [suggestion]);
+  }, [suggestion, draft]);
 
   useEffect(() => {
     if (focusKey) input.current?.focus({ preventScroll: true });
   }, [focusKey]);
 
-  function pick(option: (typeof starters)[number]) {
-    const prefix = token ? draft.slice(0, token.index + token[1].length) : draft.trimEnd();
-    const separator = prefix && !token ? " " : "";
-    setDraft(`${prefix}${separator}${option.prompt}`.slice(0, MAX_QUESTION_CHARACTERS));
+  function pick(option: (typeof tutorStarters)[number]) {
+    const prefix = token ? draft.slice(0, token.index + token[1].length) : draft;
+    const next = appendPrompt(prefix, option.prompt);
+    if (next !== null) setDraft(next);
+    setInsertError(next === null);
     setMenu(null);
     input.current?.focus({ preventScroll: true });
   }
@@ -167,6 +152,7 @@ export function TutorComposer({
         onBlur={() => setMenu(null)}
         onChange={(event) => {
           setDraft(event.target.value);
+          setInsertError(false);
           setMenu("typing");
           setActive(0);
         }}
@@ -193,6 +179,11 @@ export function TutorComposer({
           }
         }}
       />
+      {insertError && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Shorten your draft to make room for this prompt.
+        </p>
+      )}
       <div className="flex items-center gap-1">
         <button
           type="button"

@@ -25,6 +25,7 @@ export function useDockedTutor() {
 export function MaterialTutor({
   materialId,
   linkedChatId,
+  onChatChange,
   docked,
   open,
   suggestion,
@@ -33,6 +34,7 @@ export function MaterialTutor({
 }: {
   materialId: string;
   linkedChatId: string | null;
+  onChatChange: (id: string | null, replace?: boolean) => void;
   docked: boolean;
   open: boolean;
   suggestion: { text: string } | null;
@@ -112,6 +114,7 @@ export function MaterialTutor({
         <TutorChat
           materialId={materialId}
           linkedChatId={linkedChatId}
+          onChatChange={onChatChange}
           open={open}
           suggestion={suggestion}
           onSource={onSource}
