@@ -261,22 +261,6 @@ body {
   }
 }
 
-@keyframes prompt-bar-pop {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-@keyframes prompt-bar-eq {
-  0%,
-  100% {
-    transform: scaleY(0.35);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ll-run {
     --ll-peak: 0.7;

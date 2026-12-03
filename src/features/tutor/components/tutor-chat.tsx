@@ -21,44 +21,18 @@ import type { AppRouter } from "@/server/trpc/routers/_app";
 import { trpc } from "@/lib/trpc/client";
 import { LatticeLoader } from "@/components/shared/lattice-loader";
 import { LogoMark } from "@/components/shared/logo";
-import { PromptBar } from "@/components/shared/prompt-bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StudyText } from "@/components/shared/study-text";
 import type { SourceReference } from "@/features/materials/client/study-location";
-import { MAX_QUESTION_CHARACTERS, tutorRequestSchema } from "../schemas/tutor";
+import { tutorRequestSchema } from "../schemas/tutor";
 import { readTutorStream } from "../client/read-tutor-stream";
+import { TutorComposer } from "./tutor-composer";
 import { TutorHistory } from "./tutor-history";
 
 type Conversation = inferRouterOutputs<AppRouter>["tutor"]["getConversation"];
 type Citation = NonNullable<Conversation["messages"][number]["citations"]>[number];
 
-const promptCommands = [
-  {
-    key: "summarize",
-    name: "/summarize",
-    description: "Main ideas and takeaways",
-    insert: "Summarize the main ideas and key takeaways in these notes.",
-  },
-  {
-    key: "explain",
-    name: "/explain",
-    description: "Explain the hardest concept",
-    insert: "Explain the hardest concept in these notes in simple terms.",
-  },
-  {
-    key: "quiz",
-    name: "/quiz",
-    description: "Practice question from notes",
-    insert: "Ask me a practice question based on these notes to test my understanding.",
-  },
-  {
-    key: "terms",
-    name: "/terms",
-    description: "Important terms & definitions",
-    insert: "List the most important terms and definitions from these notes.",
-  },
-];
 const newChatOptions = [
   {
     label: "Summarize these notes",
@@ -175,6 +149,7 @@ export function TutorChat({
   const [reloading, setReloading] = useState(false);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
   const [focusKey, setFocusKey] = useState(0);
+  const [resetKey, setResetKey] = useState(0);
   const controller = useRef<AbortController | null>(null);
   const messageList = useRef<HTMLDivElement>(null);
   const followMessages = useRef(true);
@@ -191,7 +166,7 @@ export function TutorChat({
   const messages = conversationId ? (saved?.messages ?? []) : [];
   const historyPending = conversationId !== null && history.isLoading && !saved;
   const full = messages.length >= 100;
-  const composerDisabled = historyPending || !!history.error || needsReload || reloading || full;
+  const sendDisabled = historyPending || !!history.error || needsReload || reloading || full;
   const chatTitle = saved ? saved.title?.trim() || "Untitled chat" : "New chat";
 
   useEffect(
@@ -231,40 +206,37 @@ export function TutorChat({
     setError(null);
     setNeedsReload(false);
     setActiveCitation(null);
+    setResetKey((key) => key + 1);
   }
 
-  async function submitQuestion(rawQuestion: string) {
-    if (
-      controller.current ||
-      pending ||
-      historyPending ||
-      history.error ||
-      needsReload ||
-      reloading ||
-      full
-    )
-      return;
+  function submitQuestion(rawQuestion: string) {
+    if (controller.current || pending || sendDisabled) return false;
     const input = tutorRequestSchema.safeParse({
       question: rawQuestion,
       ...(conversationId ? { conversationId } : {}),
     });
     if (!input.success) {
       setError("Enter a question of 1–2,000 characters.");
-      return;
+      return false;
     }
+    void streamQuestion(input.data);
+    return true;
+  }
+
+  async function streamQuestion(input: ReturnType<typeof tutorRequestSchema.parse>) {
     const requestController = new AbortController();
     controller.current = requestController;
     followMessages.current = true;
     setError(null);
     setActiveCitation(null);
-    setPending({ question: input.data.question, text: "" });
+    setPending({ question: input.question, text: "" });
     try {
       const response = await fetch(
         `/api/materials/${encodeURIComponent(materialId)}/tutor/stream`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input.data),
+          body: JSON.stringify(input),
           signal: requestController.signal,
         },
       );
@@ -277,14 +249,14 @@ export function TutorChat({
       // Keep the confirmed exchange visible while the persisted history refetches.
       setSnapshot({
         id: result.conversationId,
-        title: saved?.title ?? input.data.question.slice(0, 100),
+        title: saved?.title ?? input.question.slice(0, 100),
         updatedAt: new Date(),
         messages: [
           ...messages,
           {
             id: crypto.randomUUID(),
             role: "user",
-            content: input.data.question,
+            content: input.question,
             createdAt: new Date().toISOString(),
           },
           result.message,
@@ -623,26 +595,15 @@ export function TutorChat({
             This conversation is full. Start a new chat to keep studying.
           </p>
         )}
-        <PromptBar
-          placeholder="Ask Sivva…"
-          commands={promptCommands}
+        <TutorComposer
           busy={!!pending}
-          disabled={composerDisabled}
-          maxLength={MAX_QUESTION_CHARACTERS}
+          sendDisabled={sendDisabled}
           suggestion={suggestion}
           focusKey={focusKey}
-          resetKey={conversationId}
-          radius={14}
-          width={640}
-          background="color-mix(in srgb, var(--muted) 55%, var(--surface))"
-          color="var(--foreground)"
-          menuBackground="var(--surface)"
-          sparkColor="var(--primary)"
-          onSend={(text) => {
-            void submitQuestion(text);
-          }}
+          resetKey={resetKey}
+          onSend={submitQuestion}
           onStop={() => controller.current?.abort()}
-          leftAddon={
+          grounding={
             <Popover.Root>
               <Popover.Trigger asChild>
                 <button
@@ -671,11 +632,6 @@ export function TutorChat({
                 </Popover.Content>
               </Popover.Portal>
             </Popover.Root>
-          }
-          rightHint={
-            <span className="mr-1 truncate text-xs text-muted-foreground">
-              {pending ? "Answering…" : "Your notes"}
-            </span>
           }
         />
       </div>

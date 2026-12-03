@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useId, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { ChatCircleText } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { TutorChat } from "@/features/tutor/components/tutor-chat";
@@ -43,22 +43,16 @@ export function MaterialTutor({
   const launcher = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!open || docked) return;
-    const frame = requestAnimationFrame(() => {
-      if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [docked, open]);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!open || !element || element.contains(document.activeElement)) return;
+    const input = element.querySelector<HTMLTextAreaElement>('[data-slot="prompt-input"]:enabled');
+    (input ?? element).focus({ preventScroll: true });
+  }, [open]);
 
   function hideTutor() {
     setOpen(false);
     requestAnimationFrame(() => launcher.current?.focus());
-  }
-
-  function showTutor() {
-    setOpen(true);
-    requestAnimationFrame(() => panel.current?.focus());
   }
 
   return (
@@ -68,7 +62,7 @@ export function MaterialTutor({
         hidden={open}
         aria-controls={id}
         aria-expanded={open}
-        onClick={showTutor}
+        onClick={() => setOpen(true)}
         className={cn(
           "fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 gap-2 rounded-full px-4 sm:right-6 sm:bottom-6",
           open && "hidden",
