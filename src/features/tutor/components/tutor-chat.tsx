@@ -303,7 +303,7 @@ export function TutorChat({
   }
 
   return (
-    <section aria-label="Document tutor" className="flex min-h-0 flex-1 flex-col">
+    <section aria-label="Document tutor" className="flex h-full min-h-0 flex-1 flex-col">
       <header className="flex min-h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border/65 px-2.5 pt-[env(safe-area-inset-top)] sm:px-3 xl:pt-0">
         <TutorHistory
           materialId={materialId}
@@ -566,7 +566,7 @@ export function TutorChat({
         <div
           role="region"
           aria-label="Source preview"
-          className="mx-3 mb-1.5 shrink-0 rounded-xl border border-border bg-muted/40 px-3 py-2.5 sm:mx-4"
+          className="workspace-enter mx-3 mb-1.5 shrink-0 rounded-xl border border-border bg-muted/40 px-3 py-2.5 sm:mx-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-baseline gap-1.5">
@@ -665,7 +665,7 @@ export function TutorChat({
                   align="start"
                   sideOffset={8}
                   collisionPadding={12}
-                  className="z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-sm"
+                  className="popover-motion z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-sm"
                   aria-label="Document grounding"
                 >
                   <p className="text-sm font-medium">Uses your notes</p>

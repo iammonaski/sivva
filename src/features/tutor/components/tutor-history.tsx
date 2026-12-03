@@ -101,7 +101,7 @@ export function TutorHistory({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 max-w-full min-w-0 shrink justify-start gap-2 rounded-lg px-1.5 text-foreground hover:bg-muted data-[state=open]:bg-muted"
+              className="group h-9 max-w-full min-w-0 shrink justify-start gap-2 rounded-lg px-1.5 text-foreground hover:bg-muted data-[state=open]:bg-muted"
               aria-label="Conversation history"
               title="Conversation history"
               disabled={disabled}
@@ -112,7 +112,10 @@ export function TutorHistory({
               <span id={titleId} className="min-w-0 truncate text-sm font-medium">
                 {title}
               </span>
-              <CaretDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <CaretDown
+                className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] group-data-[state=open]:rotate-180"
+                aria-hidden="true"
+              />
             </Button>
           </Popover.Trigger>
         </div>
@@ -122,7 +125,7 @@ export function TutorHistory({
         align="start"
         collisionPadding={12}
         aria-label="Conversation history"
-        className="z-40 w-[min(20.5rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-popover text-popover-foreground shadow-sm"
+        className="popover-motion z-40 w-[min(20.5rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-popover text-popover-foreground shadow-sm"
       >
         <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
           {searching ? (

@@ -84,143 +84,145 @@ export function DocumentAnalysis({
           </Button>
         </div>
       )}
-      {section === "resources" ? (
-        <TopicResources
-          key={selectedTopicId}
-          materialId={materialId}
-          topics={topics}
-          initialTopicId={selectedTopicId}
-        />
-      ) : section === "topics" ? (
-        topic ? (
-          <article aria-labelledby="reading-heading" className="space-y-7">
-            <div>
-              <p className="mb-2 text-sm text-muted-foreground">
-                Topic {index + 1} of {topics.length}
-              </p>
-              <h2
-                id="reading-heading"
-                className="text-2xl leading-tight font-medium tracking-tight wrap-anywhere sm:text-3xl"
+      <div key={`${section}-${selectedTopicId ?? ""}`} className="workspace-enter">
+        {section === "resources" ? (
+          <TopicResources
+            key={selectedTopicId}
+            materialId={materialId}
+            topics={topics}
+            initialTopicId={selectedTopicId}
+          />
+        ) : section === "topics" ? (
+          topic ? (
+            <article aria-labelledby="reading-heading" className="space-y-7">
+              <div>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  Topic {index + 1} of {topics.length}
+                </p>
+                <h2
+                  id="reading-heading"
+                  className="text-2xl leading-tight font-medium tracking-tight wrap-anywhere sm:text-3xl"
+                >
+                  {topic.title}
+                </h2>
+              </div>
+              <div className="[&>div]:text-base [&>div]:leading-8 [&>div]:wrap-anywhere">
+                <StudyText text={topic.summary} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => onAsk(`Help me understand ${topic.title} using my notes.`)}
+                >
+                  <ChatCircleText aria-hidden="true" />
+                  Ask about this topic
+                </Button>
+                <Button variant="ghost" onClick={() => onResources(topic.id)}>
+                  <Compass aria-hidden="true" />
+                  Find related resources
+                </Button>
+              </div>
+              <nav
+                aria-label="Topic navigation"
+                className="flex flex-wrap justify-between gap-2 border-t border-border pt-4"
               >
-                {topic.title}
-              </h2>
-            </div>
+                <Button
+                  variant="ghost"
+                  disabled={index === 0}
+                  onClick={() => onTopic(topics[index - 1].id)}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  Previous topic
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={index === topics.length - 1}
+                  onClick={() => onTopic(topics[index + 1].id)}
+                >
+                  Next topic
+                  <ArrowRight aria-hidden="true" />
+                </Button>
+              </nav>
+            </article>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No topics were found in this document. You can still read the overview or ask about
+              your notes.
+            </p>
+          )
+        ) : !guide.data ? (
+          <p className="text-sm text-muted-foreground">
+            Study notes aren’t available for this document.
+          </p>
+        ) : section === "overview" ? (
+          <article aria-labelledby="reading-heading">
+            <h2 id="reading-heading" className="mb-5 text-2xl font-medium tracking-tight">
+              Overview
+            </h2>
             <div className="[&>div]:text-base [&>div]:leading-8 [&>div]:wrap-anywhere">
-              <StudyText text={topic.summary} />
+              <StudyText text={guide.data.overview} />
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-              <Button
-                variant="outline"
-                onClick={() => onAsk(`Help me understand ${topic.title} using my notes.`)}
-              >
-                <ChatCircleText aria-hidden="true" />
-                Ask about this topic
-              </Button>
-              <Button variant="ghost" onClick={() => onResources(topic.id)}>
-                <Compass aria-hidden="true" />
-                Find related resources
-              </Button>
-            </div>
-            <nav
-              aria-label="Topic navigation"
-              className="flex flex-wrap justify-between gap-2 border-t border-border pt-4"
-            >
-              <Button
-                variant="ghost"
-                disabled={index === 0}
-                onClick={() => onTopic(topics[index - 1].id)}
-              >
-                <ArrowLeft aria-hidden="true" />
-                Previous topic
-              </Button>
-              <Button
-                variant="outline"
-                disabled={index === topics.length - 1}
-                onClick={() => onTopic(topics[index + 1].id)}
-              >
-                Next topic
-                <ArrowRight aria-hidden="true" />
-              </Button>
-            </nav>
+            {nextStudyTopic && (
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-accent/45 p-4 sm:p-5">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {resumeTopic
+                      ? "Pick up where you left off"
+                      : `Study outline · ${topics.length} ${topics.length === 1 ? "topic" : "topics"}`}
+                  </p>
+                  <p className="mt-1 text-sm font-medium wrap-anywhere">{nextStudyTopic.title}</p>
+                </div>
+                <Button onClick={() => onTopic(nextStudyTopic.id)}>
+                  <BookOpen aria-hidden="true" />
+                  {resumeTopic ? "Continue studying" : "Start studying"}
+                </Button>
+              </div>
+            )}
+            <p className="mt-6 text-xs leading-5 text-muted-foreground">
+              Generated from your notes. Check important details against the source.
+            </p>
           </article>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            No topics were found in this document. You can still read the overview or ask about your
-            notes.
-          </p>
-        )
-      ) : !guide.data ? (
-        <p className="text-sm text-muted-foreground">
-          Study notes aren’t available for this document.
-        </p>
-      ) : section === "overview" ? (
-        <article aria-labelledby="reading-heading">
-          <h2 id="reading-heading" className="mb-5 text-2xl font-medium tracking-tight">
-            Overview
-          </h2>
-          <div className="[&>div]:text-base [&>div]:leading-8 [&>div]:wrap-anywhere">
-            <StudyText text={guide.data.overview} />
-          </div>
-          {nextStudyTopic && (
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-accent/45 p-4 sm:p-5">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {resumeTopic
-                    ? "Pick up where you left off"
-                    : `Study outline · ${topics.length} ${topics.length === 1 ? "topic" : "topics"}`}
-                </p>
-                <p className="mt-1 text-sm font-medium wrap-anywhere">{nextStudyTopic.title}</p>
-              </div>
-              <Button onClick={() => onTopic(nextStudyTopic.id)}>
-                <BookOpen aria-hidden="true" />
-                {resumeTopic ? "Continue studying" : "Start studying"}
-              </Button>
+          <article aria-labelledby="reading-heading" className="space-y-7">
+            <div>
+              <h2 id="reading-heading" className="text-2xl font-medium tracking-tight">
+                Study guide
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Key ideas and terms to review as you study.
+              </p>
             </div>
-          )}
-          <p className="mt-6 text-xs leading-5 text-muted-foreground">
-            Generated from your notes. Check important details against the source.
-          </p>
-        </article>
-      ) : (
-        <article aria-labelledby="reading-heading" className="space-y-7">
-          <div>
-            <h2 id="reading-heading" className="text-2xl font-medium tracking-tight">
-              Study guide
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Key ideas and terms to review as you study.
+            <dl className="divide-y divide-border border-y border-border">
+              {guide.data.keyConcepts.map(({ term, definition }, index) => (
+                <div key={index} className="py-5">
+                  <dt className="mb-2 font-medium wrap-anywhere text-primary">{term}</dt>
+                  <dd className="wrap-anywhere">
+                    <StudyText text={definition} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {guide.data.keyTerms.length > 0 && (
+              <section>
+                <h3 className="mb-3 text-lg font-medium">Glossary</h3>
+                <ul className="flex flex-wrap gap-2">
+                  {guide.data.keyTerms.map((term, index) => (
+                    <li
+                      key={index}
+                      className="max-w-full rounded-md border border-border bg-background px-2.5 py-1 text-sm wrap-anywhere"
+                    >
+                      {term}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <p className="text-xs leading-5 text-muted-foreground">
+              Generated from your notes. Check important details against the source.
             </p>
-          </div>
-          <dl className="divide-y divide-border border-y border-border">
-            {guide.data.keyConcepts.map(({ term, definition }, index) => (
-              <div key={index} className="py-5">
-                <dt className="mb-2 font-medium wrap-anywhere text-primary">{term}</dt>
-                <dd className="wrap-anywhere">
-                  <StudyText text={definition} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {guide.data.keyTerms.length > 0 && (
-            <section>
-              <h3 className="mb-3 text-lg font-medium">Glossary</h3>
-              <ul className="flex flex-wrap gap-2">
-                {guide.data.keyTerms.map((term, index) => (
-                  <li
-                    key={index}
-                    className="max-w-full rounded-md border border-border bg-background px-2.5 py-1 text-sm wrap-anywhere"
-                  >
-                    {term}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <p className="text-xs leading-5 text-muted-foreground">
-            Generated from your notes. Check important details against the source.
-          </p>
-        </article>
-      )}
+          </article>
+        )}
+      </div>
     </div>
   );
 }

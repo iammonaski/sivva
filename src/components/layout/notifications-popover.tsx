@@ -24,7 +24,7 @@ export function NotificationsPopover() {
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover text-popover-foreground"
+          className="popover-motion z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover text-popover-foreground"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border py-2 pr-2 pl-4">
             <h2 className="text-sm font-medium">Notifications</h2>

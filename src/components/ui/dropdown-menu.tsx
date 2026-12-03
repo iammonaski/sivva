@@ -45,7 +45,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         className={cn(
           menuSurface,
-          "max-h-(--radix-dropdown-menu-content-available-height) overflow-x-hidden overflow-y-auto",
+          "dropdown-motion max-h-(--radix-dropdown-menu-content-available-height) overflow-x-hidden overflow-y-auto",
           className,
         )}
         {...props}
@@ -204,7 +204,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(menuSurface, "overflow-hidden", className)}
+      className={cn(menuSurface, "dropdown-motion overflow-hidden", className)}
       {...props}
     />
   );

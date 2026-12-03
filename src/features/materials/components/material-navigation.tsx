@@ -107,7 +107,7 @@ export function MaterialNavigation({
                   ) : (
                     !!topics?.length && (
                       <ol
-                        className="my-1.5 ml-[17px] space-y-0.5 border-l border-border pr-0.5 pl-2"
+                        className="workspace-enter my-1.5 ml-[17px] space-y-0.5 border-l border-border pr-0.5 pl-2"
                         aria-label="Topic outline"
                       >
                         {topics.map(({ id: topicId, title }, index) => {
@@ -119,7 +119,7 @@ export function MaterialNavigation({
                                 aria-current={selected ? "location" : undefined}
                                 onClick={() => onSelect("topics", topicId)}
                                 className={cn(
-                                  "flex min-h-8 w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                                  "flex min-h-8 w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-xs leading-relaxed transition-colors duration-150 ease-[var(--ease-out)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                                   selected
                                     ? "bg-accent/60 font-medium text-accent-foreground"
                                     : "text-muted-foreground hover:bg-muted hover:text-foreground",

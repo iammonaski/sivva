@@ -398,7 +398,12 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                 hidden={source}
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
               >
-                <div className="mx-auto w-full max-w-[49rem] px-5 pt-8 pb-24 sm:px-9 sm:pt-12 lg:px-12 lg:pt-14">
+                <div
+                  className={cn(
+                    "mx-auto w-full max-w-[49rem] px-5 pt-8 pb-24 sm:px-9 sm:pt-12 lg:px-12 lg:pt-14",
+                    !source && "workspace-enter",
+                  )}
+                >
                   <div className="mb-7 border-b border-border pb-6 sm:mb-9 sm:pb-7">
                     <div className="mb-4 flex items-start justify-between gap-3">
                       <span
@@ -510,7 +515,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                 >
                   <div
                     className={cn(
-                      "mx-auto w-full px-5 pt-8 pb-24 sm:px-9 sm:pt-10",
+                      "workspace-enter mx-auto w-full px-5 pt-8 pb-24 sm:px-9 sm:pt-10",
                       material.data.fileType === "pdf" ? "max-w-[64rem]" : "max-w-[49rem] lg:px-12",
                     )}
                   >
