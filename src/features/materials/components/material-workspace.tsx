@@ -32,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -247,47 +248,76 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
           id="main-content"
           tabIndex={-1}
           ref={main}
-          className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface outline-none dark:bg-background"
+          className="@container/workspace flex min-h-0 min-w-0 flex-1 flex-col bg-surface outline-none dark:bg-background"
         >
           <header
             aria-label="Study workspace"
-            className="grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-b border-border px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 sm:gap-3 sm:px-5"
+            className="grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-b border-border px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 sm:gap-3 sm:px-5 @lg/workspace:grid-cols-[minmax(0,1fr)_auto_auto] @6xl/workspace:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
           >
-            <div className="flex min-w-0 items-center sm:gap-1">
+            <div className="col-span-2 flex min-w-0 items-center sm:gap-1 @lg/workspace:col-span-1">
               <MaterialMobileNavigation {...navigation} />
-              <nav aria-label="Breadcrumb" className="min-w-0">
+              <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
                 <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-                  <li className="shrink-0">
+                  <li className={cn("shrink-0", material.data && "hidden @lg/workspace:block")}>
                     <Button
                       asChild
                       variant="ghost"
                       size="icon"
-                      className="text-muted-foreground sm:w-auto sm:px-2"
+                      className="text-muted-foreground hover:bg-transparent hover:text-foreground/80 @lg/workspace:w-auto @lg/workspace:px-2"
                     >
                       <Link href="/library" aria-label="Library">
                         <FolderSimple aria-hidden="true" />
-                        <span className="hidden sm:inline">Library</span>
+                        <span className="hidden @lg/workspace:inline">Library</span>
                       </Link>
                     </Button>
                   </li>
                   {material.data && (
-                    <li
-                      aria-current="page"
-                      className="sr-only min-w-0 items-center gap-1.5 min-[420px]:not-sr-only min-[420px]:flex"
-                    >
-                      <CaretRight
-                        className="size-3 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate font-medium" title={material.data.title}>
-                        {material.data.title}
-                      </span>
-                    </li>
+                    <>
+                      <li className="shrink-0 @lg/workspace:hidden">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Show full breadcrumb"
+                              className="touch-manipulation text-muted-foreground"
+                            >
+                              <DotsThree weight="bold" aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="start"
+                            className="w-64 max-w-[calc(100vw-1rem)]"
+                          >
+                            <DropdownMenuItem asChild>
+                              <Link href="/library">
+                                <FolderSimple aria-hidden="true" />
+                                Library
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="wrap-anywhere">
+                              {material.data.title}
+                            </DropdownMenuLabel>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </li>
+                      <li aria-current="page" className="flex min-w-0 items-center gap-1.5">
+                        <CaretRight
+                          className="size-3 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 truncate font-medium" title={material.data.title}>
+                          {material.data.title}
+                        </span>
+                      </li>
+                    </>
                   )}
                 </ol>
               </nav>
             </div>
-            <div className="justify-self-center">
+            <div className="justify-self-start @lg/workspace:justify-self-center">
               {material.data && !material.error && (
                 <div
                   role="group"
