@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { materials, topics } from "@/lib/db/schema";
 import { ResourceError } from "../resource-error";
+import { searchBraveReading } from "./brave-reading";
 import { searchYouTube } from "./youtube";
 import { searchOpenAlex } from "./openalex";
 
@@ -33,4 +34,11 @@ export async function findTopicVideos(input: OwnedTopic) {
 
 export async function findTopicPapers(input: OwnedTopic) {
   return searchOpenAlex(await getOwnedTopicTitle(input));
+}
+
+export async function findTopicReading({
+  kind,
+  ...topic
+}: OwnedTopic & { kind: "web" | "textbooks" }) {
+  return searchBraveReading({ topicTitle: await getOwnedTopicTitle(topic), kind });
 }

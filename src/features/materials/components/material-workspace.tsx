@@ -56,6 +56,28 @@ import { UploadDocument } from "./upload-document";
 
 const processingStatuses = new Set(["pending", "processing", "extracted", "analyzing"]);
 
+function MobileBreadcrumb({ title }: { title: string }) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-4 lg:hidden">
+      <ol className="flex min-w-0 items-center gap-2 text-sm">
+        <li className="shrink-0">
+          <Link
+            href="/library"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <FolderSimple className="size-4" aria-hidden="true" />
+            Library
+          </Link>
+        </li>
+        <li aria-current="page" className="flex min-w-0 items-center gap-2">
+          <CaretRight className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="truncate text-muted-foreground">{title}</span>
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
 export function MaterialWorkspace({ materialId }: { materialId: string }) {
   const router = useRouter();
   const utils = trpc.useUtils();
@@ -252,11 +274,17 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
         >
           <header
             aria-label="Study workspace"
-            className="grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-b border-border px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 sm:gap-3 sm:px-5 @lg/workspace:grid-cols-[minmax(0,1fr)_auto_auto] @6xl/workspace:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+            className="grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-b border-border px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 sm:gap-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:@lg/workspace:grid-cols-[minmax(0,1fr)_auto_auto] lg:@6xl/workspace:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
           >
-            <div className="col-span-2 flex min-w-0 items-center sm:gap-1 @lg/workspace:col-span-1">
+            <div className="flex min-w-0 items-center sm:gap-1 lg:col-span-2 lg:@lg/workspace:col-span-1">
               <MaterialMobileNavigation {...navigation} />
-              <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+              <nav
+                aria-label="Breadcrumb"
+                className={cn(
+                  "min-w-0 flex-1",
+                  material.data && !material.error && "hidden lg:block",
+                )}
+              >
                 <ol className="flex min-w-0 items-center gap-1.5 text-sm">
                   <li className={cn("shrink-0", material.data && "hidden @lg/workspace:block")}>
                     <Button
@@ -317,7 +345,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                 </ol>
               </nav>
             </div>
-            <div className="justify-self-start @lg/workspace:justify-self-center">
+            <div className="justify-self-center lg:justify-self-start lg:@lg/workspace:justify-self-center">
               {material.data && !material.error && (
                 <div
                   role="group"
@@ -400,11 +428,12 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
               >
                 <div
                   className={cn(
-                    "mx-auto w-full max-w-[49rem] px-5 pt-8 pb-24 sm:px-9 sm:pt-12 lg:px-12 lg:pt-14",
+                    "mx-auto w-full max-w-[49rem] px-5 pt-2 pb-24 sm:px-9 lg:px-12 lg:pt-14",
                     !source &&
                       "animate-[workspace-enter_200ms_var(--ease-out)_both] motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both]",
                   )}
                 >
+                  <MobileBreadcrumb title={material.data.title} />
                   <div className="mb-7 border-b border-border pb-6 sm:mb-9 sm:pb-7">
                     <div className="mb-4 flex items-start justify-between gap-3">
                       <span
@@ -516,10 +545,11 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                 >
                   <div
                     className={cn(
-                      "mx-auto w-full animate-[workspace-enter_200ms_var(--ease-out)_both] px-5 pt-8 pb-24 motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both] sm:px-9 sm:pt-10",
+                      "mx-auto w-full animate-[workspace-enter_200ms_var(--ease-out)_both] px-5 pt-2 pb-24 motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both] sm:px-9 lg:pt-10",
                       material.data.fileType === "pdf" ? "max-w-[64rem]" : "max-w-[49rem] lg:px-12",
                     )}
                   >
+                    <MobileBreadcrumb title={material.data.title} />
                     <div className="mb-5 flex items-start justify-between gap-3">
                       <h1 className="min-w-0 text-2xl font-medium tracking-tight wrap-anywhere">
                         {material.data.title}

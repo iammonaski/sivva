@@ -1,7 +1,11 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { ResourceError } from "@/features/resources/resource-error";
-import { findTopicPapers, findTopicVideos } from "@/features/resources/services/resource-service";
+import {
+  findTopicPapers,
+  findTopicReading,
+  findTopicVideos,
+} from "@/features/resources/services/resource-service";
 import { createTRPCRouter } from "../init";
 import { protectedProcedure } from "../middleware";
 
@@ -33,4 +37,9 @@ export const resourcesRouter = createTRPCRouter({
   findPapers: topicProcedure.query(({ ctx, input }) =>
     findTopicPapers({ ...input, userId: ctx.user.id }).catch(mapResourceError),
   ),
+  findReading: topicProcedure
+    .input(z.object({ kind: z.enum(["web", "textbooks"]) }))
+    .query(({ ctx, input }) =>
+      findTopicReading({ ...input, userId: ctx.user.id }).catch(mapResourceError),
+    ),
 });

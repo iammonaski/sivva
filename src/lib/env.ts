@@ -18,6 +18,7 @@ const envSchema = z.object({
     .default("gemini-3.5-flash-lite"),
   YOUTUBE_API_KEY: z.string().trim().min(1).optional(),
   OPENALEX_API_KEY: z.string().trim().min(1).optional(),
+  BRAVE_SEARCH_API_KEY: z.string().trim().min(1).optional(),
   CLOUDINARY_CLOUD_NAME: z.string().min(1, "CLOUDINARY_CLOUD_NAME is required"),
   CLOUDINARY_API_KEY: z.string().min(1, "CLOUDINARY_API_KEY is required"),
   CLOUDINARY_API_SECRET: z.string().min(1, "CLOUDINARY_API_SECRET is required"),
