@@ -432,6 +432,80 @@ async function extractedMaterial() {
   return { id: created.materialId, userId: owner };
 }
 
+describe("analysis retry", () => {
+  const caller = (userId: string | null) =>
+    appRouter.createCaller(createCallerContext(userId)).material;
+
+  it("reuses previously extracted text and schedules only one retry for concurrent requests", async () => {
+    const { id } = await extractedMaterial();
+    const input = { id };
+    gemini.generateDocumentAnalysis.mockRejectedValueOnce(
+      new AnalysisError(
+        "PROVIDER_ERROR",
+        "AI analysis could not connect or timed out. Please try uploading again later.",
+      ),
+    );
+    await analyzeDocument({ id, userId: owner });
+    const originalDocuments = await db.select().from(documents);
+    const originalChunks = await db.select().from(chunks);
+    expect(await caller(owner).getById(input)).toMatchObject({
+      status: "error",
+      canRetryAnalysis: true,
+    });
+    await expect(caller(null).retryAnalysis(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller(other).retryAnalysis(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(transport.after).not.toHaveBeenCalled();
+
+    const requests = await Promise.all([
+      caller(owner).retryAnalysis(input),
+      caller(owner).retryAnalysis(input),
+    ]);
+    for (const result of requests)
+      expect(result).toMatchObject({ status: "analyzing", canRetryAnalysis: false });
+    expect(transport.after).toHaveBeenCalledTimes(1);
+    expect(gemini.generateDocumentAnalysis).toHaveBeenCalledTimes(1);
+    await transport.after.mock.calls[0][0]();
+    expect(gemini.generateDocumentAnalysis).toHaveBeenNthCalledWith(2, {
+      rawText: originalDocuments[0].rawText,
+    });
+    expect(await caller(owner).getStatus(input)).toMatchObject({
+      status: "ready",
+      canRetryAnalysis: false,
+    });
+    expect(await db.select().from(documents)).toEqual(originalDocuments);
+    expect(await db.select().from(chunks)).toEqual(originalChunks);
+    expect(storage.uploadOriginal).toHaveBeenCalledTimes(1);
+    await expect(caller(owner).retryAnalysis(input)).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+  });
+
+  it("does not retry failed extraction or input beyond the analysis budget", async () => {
+    const created = await uploadPdf([""]);
+    await processUpload(created);
+    const api = caller(owner);
+    expect(await api.getStatus({ id: created.materialId })).toMatchObject({
+      status: "error",
+      canRetryAnalysis: false,
+    });
+    await expect(api.retryAnalysis({ id: created.materialId })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+
+    const { id } = await extractedMaterial();
+    // A supplementary character takes two UTF-16 units in the Gemini input guard.
+    await db
+      .update(documents)
+      .set({ rawText: "𠮷".repeat(100_001) })
+      .where(eq(documents.materialId, id));
+    await db.update(materials).set({ status: "error" }).where(eq(materials.id, id));
+    expect(await api.getStatus({ id })).toMatchObject({ canRetryAnalysis: false });
+    await expect(api.retryAnalysis({ id })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(transport.after).not.toHaveBeenCalled();
+    expect(gemini.generateDocumentAnalysis).not.toHaveBeenCalled();
+  });
+});
+
 describe("AI analysis with real PostgreSQL", () => {
   it("atomically persists ordered topics and guide, clears errors, and advances extracted to ready", async () => {
     const input = await extractedMaterial();

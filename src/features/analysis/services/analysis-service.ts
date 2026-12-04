@@ -1,12 +1,46 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { documents, materials, studyGuides, topics } from "@/lib/db/schema";
 import { generateDocumentAnalysis } from "@/lib/ai/gemini";
-import { analysisSchema } from "@/lib/ai/schemas/document-analysis";
+import { analysisSchema, MAX_ANALYSIS_CHARACTERS } from "@/lib/ai/schemas/document-analysis";
 import { AnalysisError } from "../analysis-error";
 
 type OwnedMaterialInput = { id: string; userId: string };
+
+// Extraction commits the document and chunks before analysis starts. This also
+// works for failures recorded before the retry button existed.
+export function canRetryAnalysis() {
+  const length = sql`char_length(${documents.rawText})`;
+  // PostgreSQL counts code points; Gemini's JS input guard counts UTF-16 units.
+  const utf16Length = sql`${length} + regexp_count(${documents.rawText}, ${"[\u{10000}-\u{10FFFF}]"})`;
+  return sql<boolean>`(${materials.status} = 'error' and ${exists(
+    db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(
+        and(
+          eq(documents.materialId, materials.id),
+          sql`${length} > 0 and ${utf16Length} <= ${MAX_ANALYSIS_CHARACTERS}`,
+        ),
+      ),
+  )})`;
+}
+
+export async function claimAnalysisRetry({ id, userId }: OwnedMaterialInput) {
+  const owned = and(eq(materials.id, id), eq(materials.userId, userId));
+  const [claimed] = await db
+    .update(materials)
+    .set({ status: "analyzing", errorMessage: null, updatedAt: new Date() })
+    .where(and(owned, canRetryAnalysis()))
+    .returning({ id: materials.id });
+  if (claimed) return () => completeAnalysis({ id, userId });
+
+  const [material] = await db.select({ status: materials.status }).from(materials).where(owned);
+  if (!material) throw new AnalysisError("NOT_FOUND", "Material not found or access denied.");
+  if (material.status === "analyzing") return null;
+  throw new AnalysisError("NOT_RETRYABLE", "This document isn’t eligible for an analysis retry.");
+}
 
 export async function analyzeDocument({ id, userId }: OwnedMaterialInput): Promise<void> {
   const owned = and(eq(materials.id, id), eq(materials.userId, userId));
@@ -21,7 +55,15 @@ export async function analyzeDocument({ id, userId }: OwnedMaterialInput): Promi
     .where(and(owned, eq(materials.status, "extracted")))
     .returning({ id: materials.id });
   if (!claimed) return;
-  const ownedAnalyzing = and(owned, eq(materials.status, "analyzing"));
+  await completeAnalysis({ id, userId });
+}
+
+async function completeAnalysis({ id, userId }: OwnedMaterialInput) {
+  const ownedAnalyzing = and(
+    eq(materials.id, id),
+    eq(materials.userId, userId),
+    eq(materials.status, "analyzing"),
+  );
   try {
     const [document] = await db
       .select({ rawText: documents.rawText })
@@ -35,10 +77,7 @@ export async function analyzeDocument({ id, userId }: OwnedMaterialInput): Promi
       await generateDocumentAnalysis({ rawText: document.rawText }),
     );
     if (!result.success)
-      throw new AnalysisError(
-        "INVALID_OUTPUT",
-        "AI analysis returned an invalid study guide. Please try uploading again later.",
-      );
+      throw new AnalysisError("INVALID_OUTPUT", "AI analysis returned an invalid study guide.");
     await db.transaction(async (tx) => {
       // Serialize with deletion; an obsolete result cannot resurrect a material.
       const [material] = await tx

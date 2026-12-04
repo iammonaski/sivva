@@ -3,12 +3,14 @@ import { type GenerateContentResponse } from "@google/genai";
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { AnalysisError } from "@/features/analysis/analysis-error";
-import { analysisSchema, type DocumentAnalysis } from "./schemas/document-analysis";
+import {
+  analysisSchema,
+  MAX_ANALYSIS_CHARACTERS,
+  type DocumentAnalysis,
+} from "./schemas/document-analysis";
 import { ANALYSIS_SYSTEM_PROMPT, buildAnalysisPrompt } from "./prompts/document-analysis";
 import { geminiClient, GeminiResponseTooLargeError } from "./gemini-client";
 
-// A conservative character budget, not a token estimate. Never silently truncate.
-export const MAX_ANALYSIS_CHARACTERS = 200_000;
 export const GEMINI_TIMEOUT_MS = 120_000;
 const sourceSchema = z.string().trim().min(1).max(MAX_ANALYSIS_CHARACTERS);
 
@@ -44,15 +46,13 @@ export async function generateDocumentAnalysis({
     if (cause instanceof GeminiResponseTooLargeError) {
       throw new AnalysisError(
         "INVALID_OUTPUT",
-        "AI analysis returned an incomplete or invalid study guide. Please try uploading again later.",
+        "AI analysis returned an incomplete or invalid study guide.",
         { cause },
       );
     }
-    throw new AnalysisError(
-      "PROVIDER_ERROR",
-      "AI analysis could not connect or timed out. Please try uploading again later.",
-      { cause },
-    );
+    throw new AnalysisError("PROVIDER_ERROR", "AI analysis could not connect or timed out.", {
+      cause,
+    });
   }
   try {
     const candidate = response.candidates?.[0];
@@ -68,7 +68,7 @@ export async function generateDocumentAnalysis({
   } catch (cause) {
     throw new AnalysisError(
       "INVALID_OUTPUT",
-      "AI analysis returned an incomplete or invalid study guide. Please try uploading again later.",
+      "AI analysis returned an incomplete or invalid study guide.",
       { cause },
     );
   }

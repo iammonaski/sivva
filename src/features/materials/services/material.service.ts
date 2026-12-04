@@ -5,6 +5,7 @@ import { deleteOriginal, getSignedOriginalUrl, uploadOriginal } from "@/lib/stor
 import { MaterialError } from "../material-error";
 import { validateUpload } from "./upload-validation";
 import { MAX_FILE_BYTES, type MaterialFileType } from "../schemas/material";
+import { canRetryAnalysis } from "@/features/analysis/services/analysis-service";
 
 // Only metadata crosses the API boundary. Never expose persisted storage URLs.
 const materialMetadata = {
@@ -29,7 +30,11 @@ export async function listUserMaterials({ userId }: { userId: string }) {
 
 export async function getMaterialById({ id, userId }: { id: string; userId: string }) {
   const [material] = await db
-    .select({ ...materialMetadata, lastTopicId: materials.lastTopicId })
+    .select({
+      ...materialMetadata,
+      lastTopicId: materials.lastTopicId,
+      canRetryAnalysis: canRetryAnalysis(),
+    })
     .from(materials)
     .where(and(eq(materials.id, id), eq(materials.userId, userId)))
     .limit(1);
@@ -71,7 +76,12 @@ export async function markMaterialOpened({
 export async function getMaterialStatus({ id, userId }: { id: string; userId: string }) {
   const material = await getMaterialById({ id, userId });
   if (!material) throw new MaterialError("NOT_FOUND", "Material not found or access denied.");
-  return { id: material.id, status: material.status, errorMessage: material.errorMessage };
+  return {
+    id: material.id,
+    status: material.status,
+    errorMessage: material.errorMessage,
+    canRetryAnalysis: material.canRetryAnalysis,
+  };
 }
 
 export async function createMaterial({

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// A conservative character budget, not a token estimate. Never silently truncate.
+export const MAX_ANALYSIS_CHARACTERS = 200_000;
+
 const shortText = z.string().trim().min(1).max(200);
 const explanation = z.string().trim().min(1).max(2_000);
 

@@ -1,4 +1,7 @@
+import { after } from "next/server";
 import { TRPCError } from "@trpc/server";
+import { AnalysisError } from "@/features/analysis/analysis-error";
+import { claimAnalysisRetry } from "@/features/analysis/services/analysis-service";
 import { createTRPCRouter } from "../init";
 import { protectedProcedure } from "../middleware";
 import {
@@ -50,6 +53,26 @@ export const materialRouter = createTRPCRouter({
       return await getMaterialStatus({ id: input.id, userId: ctx.user.id });
     } catch (error) {
       mapMaterialError(error);
+    }
+  }),
+  retryAnalysis: protectedProcedure.input(materialIdSchema).mutation(async ({ ctx, input }) => {
+    try {
+      const run = await claimAnalysisRetry({ ...input, userId: ctx.user.id });
+      if (run) after(run);
+      return {
+        id: input.id,
+        status: "analyzing" as const,
+        errorMessage: null,
+        canRetryAnalysis: false,
+      };
+    } catch (error) {
+      if (error instanceof AnalysisError) {
+        throw new TRPCError({
+          code: error.code === "NOT_FOUND" ? "NOT_FOUND" : "PRECONDITION_FAILED",
+          message: error.message,
+        });
+      }
+      throw error;
     }
   }),
   delete: protectedProcedure.input(materialIdSchema).mutation(async ({ ctx, input }) => {

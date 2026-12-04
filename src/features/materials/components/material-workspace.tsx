@@ -100,6 +100,20 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
     },
   );
   const currentStatus = status.data?.status ?? material.data?.status;
+  const canRetryAnalysis = status.data?.canRetryAnalysis ?? material.data?.canRetryAnalysis;
+  const retryAnalysis = trpc.material.retryAnalysis.useMutation({
+    onSuccess: async (nextStatus) => {
+      const input = { id: materialId };
+      await utils.material.getStatus.cancel(input);
+      utils.material.getStatus.setData(input, nextStatus);
+      void utils.material.getStatus.invalidate(input);
+      void utils.material.list.invalidate();
+    },
+    onError: (error) => {
+      toast.error("Couldn’t start analysis", { description: error.message });
+      void utils.material.getStatus.invalidate({ id: materialId });
+    },
+  });
   const processing = !!currentStatus && processingStatuses.has(currentStatus);
   // Remember whether this visit began before processing finished, even if the query later refreshes.
   if (enteredReady === null && material.data) setEnteredReady(material.data.status === "ready");
@@ -496,15 +510,27 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                     <section className="space-y-3" role="alert">
                       <h2 className="text-xl font-medium">Study notes aren’t available</h2>
                       <p className="text-sm leading-6 text-muted-foreground">
-                        {status.data?.errorMessage ??
-                          material.data.errorMessage ??
-                          "Try uploading another copy of the document."}
+                        {canRetryAnalysis
+                          ? "Your document is saved, but we couldn’t generate study notes. You can retry without uploading it again."
+                          : (status.data?.errorMessage ??
+                            material.data.errorMessage ??
+                            "Try uploading another copy of the document.")}
                       </p>
                       <div className="flex flex-wrap gap-2">
+                        {canRetryAnalysis && (
+                          <Button
+                            disabled={retryAnalysis.isPending}
+                            onClick={() => retryAnalysis.mutate({ id: materialId })}
+                          >
+                            Retry analysis
+                          </Button>
+                        )}
                         <Button variant="outline" onClick={() => viewSource()}>
                           View source
                         </Button>
-                        <UploadDocument label="Upload a new copy" variant="outline" />
+                        {!canRetryAnalysis && (
+                          <UploadDocument label="Upload a new copy" variant="outline" />
+                        )}
                       </div>
                     </section>
                   ) : isHandoff ? (

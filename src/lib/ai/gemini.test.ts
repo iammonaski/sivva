@@ -2,7 +2,8 @@ import { resetGenai, genai, controlGeminiTimeout } from "../../../mocks/genai";
 import { createAnalysis, createGeminiResponse } from "../../../mocks/analysis-fixtures";
 import { ApiError, BlockedReason, FinishReason, GenerateContentResponse } from "@google/genai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { generateDocumentAnalysis, GEMINI_TIMEOUT_MS, MAX_ANALYSIS_CHARACTERS } from "./gemini";
+import { generateDocumentAnalysis, GEMINI_TIMEOUT_MS } from "./gemini";
+import { MAX_ANALYSIS_CHARACTERS } from "./schemas/document-analysis";
 import { ANALYSIS_SYSTEM_PROMPT } from "./prompts/document-analysis";
 import { GeminiResponseTooLargeError } from "./gemini-client";
 

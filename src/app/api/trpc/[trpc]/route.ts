@@ -2,6 +2,9 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "@/server/trpc/routers/_app";
 import { createTRPCContext } from "@/server/trpc/context";
 
+// Retry analysis runs after the response and allows up to two minutes for Gemini.
+export const maxDuration = 180;
+
 const handler = (req: Request) =>
   fetchRequestHandler({
     endpoint: "/api/trpc",
