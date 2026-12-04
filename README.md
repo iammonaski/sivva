@@ -201,9 +201,11 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 Enable **YouTube Data API v3** in Google Cloud and add a server-only `YOUTUBE_API_KEY` to `.env` (or to the deployment environment). Restrict the key to YouTube Data API v3. Leave the variable unset if you don’t want to enable search; the rest of the app still works.
 
-In a ready material, open **Resources**, choose a topic, then select **Find lessons** for YouTube videos or **Find papers** for open-access articles and reviews from [OpenAlex](https://openalex.org/). OpenAlex paper search works without a key. For a higher quota, add an activated, server-only `OPENALEX_API_KEY` to `.env` or the deployment environment.
+In a ready material, open **Resources**, choose a topic, then use **Video lessons** for YouTube or **Papers** for open-access articles and reviews from [OpenAlex](https://openalex.org/). Basic OpenAlex searches work without a key; add a server-only `OPENALEX_API_KEY` for a higher quota.
 
-Each search sends the topic title to the selected provider without the file, summary, or account details. Sivva returns up to five matches per provider and explains which topic terms appeared in each result’s metadata. These are external suggestions, not tutor sources or endorsements. Both providers have search limits.
+Each search uses the selected topic title without sending the file, summary, or account details. Sivva returns up to five matches per search and explains which topic terms appeared in each result’s metadata. These are external suggestions, not tutor sources or endorsements. Providers impose search limits.
+
+The [Brave Search](https://brave.com/search/api/) integration for articles, documentation, and [Open Textbook Library](https://open.umn.edu/opentextbooks) titles is hidden in the workspace. The server integration uses `BRAVE_SEARCH_API_KEY`; setting it alone does not show the feature.
 
 ## Roadmap
 
@@ -217,7 +219,7 @@ Each search sends the topic title to the selected provider without the file, sum
   - [x] Full tabbed study workspace
 - [ ] **Phase 2: Related Resources**
   - [x] Topic-specific YouTube lessons with match explanations
-  - [ ] Relevant articles, documentation, and open textbooks
+  - [ ] Relevant articles, documentation, and open textbooks (implemented, hidden in the workspace)
   - [x] Topic-specific open-access papers from OpenAlex
 - [ ] **Phase 3: Practice & Revision**
   - [ ] Topic-based quiz generation
