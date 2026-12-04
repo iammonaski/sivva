@@ -1032,6 +1032,140 @@ describe("topic practice tRPC", () => {
   });
 });
 
+describe("document practice and flashcards tRPC", () => {
+  const caller = (userId: string | null) =>
+    appRouter.createCaller(createCallerContext(userId)).practice;
+
+  it("generates, grades, and tracks whole-document quizzes with ownership checks", async () => {
+    const { materialId } = await readyTutorMaterial();
+    const api = caller(owner);
+    const question = createQuizQuestion();
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({ output: { questions: [question] } }),
+    );
+
+    await expect(api.document({ materialId })).resolves.toEqual({
+      quiz: null,
+      attempts: [],
+      summary: { totalAttempts: 0, bestPercent: null },
+    });
+
+    const quiz = await api.generateDocumentQuiz({ materialId });
+    expect(quiz.questions).toEqual([{ prompt: question.prompt, choices: question.choices }]);
+    await expect(api.generateDocumentQuiz({ materialId })).resolves.toEqual(quiz);
+    expect(genai.models.generateContent).toHaveBeenCalledTimes(1);
+
+    const attemptId = crypto.randomUUID();
+    await expect(
+      caller(other).submitDocumentQuiz({ materialId, quizId: quiz.id, attemptId, answers: [0] }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    const result = await api.submitDocumentQuiz({
+      materialId,
+      quizId: quiz.id,
+      attemptId,
+      answers: [0],
+    });
+    expect(result).toMatchObject({ score: 1, total: 1 });
+    await expect(api.documentAttempt({ materialId, attemptId })).resolves.toEqual(result);
+
+    await expect(api.document({ materialId })).resolves.toMatchObject({
+      quiz,
+      attempts: [expect.objectContaining({ id: attemptId, score: 1, total: 1 })],
+      summary: { totalAttempts: 1, bestPercent: 100 },
+    });
+  });
+
+  it("generates, edits, and records completed sessions for flashcards", async () => {
+    const { materialId } = await readyTutorMaterial();
+    const api = caller(owner);
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({
+        output: {
+          cards: [{ front: "Photosynthesis", back: "Converts light energy into chemical energy." }],
+        },
+      }),
+    );
+
+    await expect(api.flashcards({ materialId })).resolves.toEqual({ deck: null });
+    const deck = await api.generateFlashcards({ materialId });
+    expect(deck.cards).toHaveLength(1);
+    expect(deck.completedSessions).toBe(0);
+
+    const editedCards = [
+      { id: deck.cards[0].id, front: "Photosynthesis", back: "Updated definition." },
+      { id: crypto.randomUUID(), front: "Chlorophyll", back: "Absorbs light energy." },
+    ];
+    const updated = await api.updateFlashcards({ materialId, cards: editedCards });
+    expect(updated.cards).toEqual(editedCards);
+
+    const completed = await api.completeFlashcardSession({
+      materialId,
+      knownCount: 1,
+      totalCount: 2,
+    });
+    expect(completed).toMatchObject({
+      completedSessions: 1,
+      lastKnownCount: 1,
+      lastTotalCount: 2,
+    });
+
+    await expect(api.flashcards({ materialId })).resolves.toMatchObject({
+      deck: { cards: editedCards, completedSessions: 1, lastKnownCount: 1, lastTotalCount: 2 },
+    });
+    await expect(caller(other).flashcards({ materialId })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(caller(null).flashcards({ materialId })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  it("lists ready notes ten at a time and searches past the first page without leaking other notes", async () => {
+    const [oldest, ...rest] = await db
+      .insert(materials)
+      .values(
+        Array.from({ length: 14 }, (_, index) => ({
+          userId: index === 12 ? other : owner,
+          title: index === 0 ? "Wave optics" : `Lecture ${index}`,
+          fileName: index === 0 || index >= 12 ? "Week 1_Optics.pdf" : `lecture-${index}.pdf`,
+          fileType: "pdf",
+          fileSize: 1,
+          storageId: `test/notes-${index}`,
+          status: index === 13 ? "analyzing" : "ready",
+          createdAt: new Date(Date.UTC(2026, 0, index + 1)),
+        })),
+      )
+      .returning({ id: materials.id });
+
+    const api = caller(owner);
+    const first = await api.listNotes({ query: "" });
+    expect(first.items.map(({ id }) => id)).toEqual(
+      rest
+        .slice(1, 11)
+        .reverse()
+        .map(({ id }) => id),
+    );
+    expect(first.nextCursor).toBe(10);
+    const next = await api.listNotes({ query: "", cursor: first.nextCursor });
+    expect(next.items.map(({ id }) => id)).toEqual([rest[0].id, oldest.id]);
+    expect(next.nextCursor).toBeNull();
+
+    const search = await api.listNotes({ query: "  OPTICS " });
+    expect(search.items.map(({ id }) => id)).toEqual([oldest.id]);
+    await expect(api.listNotes({ query: "1_Optics" })).resolves.toEqual(search);
+    await expect(api.listNotes({ query: "%" })).resolves.toEqual({ items: [], nextCursor: null });
+    await expect(api.note({ materialId: oldest.id })).resolves.toMatchObject({
+      title: "Wave optics",
+    });
+    await expect(api.note({ materialId: rest[11].id })).resolves.toBeNull();
+    await expect(api.note({ materialId: rest[12].id })).resolves.toBeNull();
+    await expect(caller(null).listNotes({ query: "" })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+});
+
 async function readyTutorMaterial() {
   const input = await extractedMaterial();
   await analyzeDocument(input);

@@ -7,6 +7,7 @@ import {
   Compass,
   FileText,
   ListBullets,
+  ListChecks,
   SidebarSimple,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ const sections = [
   { id: "topics", label: "Topics", icon: ListBullets },
   { id: "guide", label: "Study guide", icon: BookOpen },
   { id: "resources", label: "Resources", icon: Compass },
+  { id: "practice", label: "Practice", icon: ListChecks },
 ] as const;
 
 type Props = {

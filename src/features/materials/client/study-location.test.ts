@@ -84,4 +84,14 @@ describe("material workspace locations", () => {
     updateStudyLocation(params, { view: "notes", section: "overview" });
     expect(params.toString()).toBe("");
   });
+
+  it("reads and updates the Practice section", () => {
+    const params = new URLSearchParams("tab=topics&topic=one");
+    updateStudyLocation(params, { view: "notes", section: "practice" });
+    expect(readStudyLocation(params)).toMatchObject({
+      source: false,
+      section: "practice",
+      topic: null,
+    });
+  });
 });

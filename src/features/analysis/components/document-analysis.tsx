@@ -7,6 +7,9 @@ import { StudyText } from "@/components/shared/study-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TopicResources } from "@/features/resources/components/topic-resources";
+import { DocumentPractice } from "@/features/practice/components/document-practice";
+import { FlashcardDeck } from "@/features/practice/components/flashcard-deck";
+import { PracticeTabs } from "@/features/practice/components/practice-tabs";
 import { TopicPractice } from "@/features/practice/components/topic-practice";
 import { trpc } from "@/lib/trpc/client";
 import type { NotesSection, SourceReference } from "@/features/materials/client/study-location";
@@ -50,7 +53,7 @@ export function DocumentAnalysis({
   const index = topics.findIndex(({ id }) => id === selectedTopicId);
   const topic = topics[index];
 
-  if (query.isLoading)
+  if (section !== "practice" && query.isLoading)
     return (
       <div className="space-y-4" aria-label="Loading study notes" aria-busy="true">
         <Skeleton className="h-8 w-1/2" />
@@ -60,7 +63,7 @@ export function DocumentAnalysis({
       </div>
     );
 
-  if (query.error)
+  if (section !== "practice" && query.error)
     return (
       <div role="alert" className="space-y-3">
         <p className="text-sm text-destructive">
@@ -92,7 +95,18 @@ export function DocumentAnalysis({
         key={`${section}-${selectedTopicId ?? ""}`}
         className="animate-[workspace-enter_200ms_var(--ease-out)_both] motion-reduce:animate-[fade-in_200ms_var(--ease-out)_both]"
       >
-        {section === "resources" ? (
+        {section === "practice" ? (
+          <PracticeTabs
+            key={materialId}
+            panels={[
+              {
+                mode: "document",
+                content: <DocumentPractice materialId={materialId} onSource={onSource} />,
+              },
+              { mode: "flashcards", content: <FlashcardDeck materialId={materialId} /> },
+            ]}
+          />
+        ) : section === "resources" ? (
           <TopicResources
             key={selectedTopicId}
             materialId={materialId}

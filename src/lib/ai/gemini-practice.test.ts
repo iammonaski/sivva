@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { genai, resetGenai } from "../../../mocks/genai";
 import { createQuizQuestion } from "../../../mocks/quiz-fixtures";
 import { createGeminiResponse } from "../../../mocks/analysis-fixtures";
-import { generateTopicQuiz } from "./gemini-practice";
+import { generateDocumentQuiz, generateFlashcards, generateTopicQuiz } from "./gemini-practice";
 
 const source = {
   content: "Photosynthesis converts light into\nchemical energy.",
@@ -75,6 +75,79 @@ describe("Gemini topic quiz generation", () => {
     await expect(generateTopicQuiz(input)).rejects.toMatchObject({
       code: "PROVIDER_ERROR",
       message: expect.not.stringContaining("internal"),
+    });
+  });
+});
+
+describe("Gemini document quiz generation", () => {
+  it("generates verified whole-document questions with source citations", async () => {
+    const question = createQuizQuestion();
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({ output: { questions: [question] } }),
+    );
+    await expect(
+      generateDocumentQuiz({
+        title: "Biology Lecture 1",
+        sources: [source],
+        previousPrompts: [],
+      }),
+    ).resolves.toEqual([
+      {
+        prompt: question.prompt,
+        choices: question.choices,
+        correctChoice: 0,
+        explanation: question.explanation,
+        source: { pageNumber: 2, sectionHeading: null, quote: question.sourceQuote },
+      },
+    ]);
+  });
+});
+
+describe("Gemini flashcard generation", () => {
+  it("deduplicates card fronts and assigns ids", async () => {
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({
+        output: {
+          cards: [
+            { front: "Photosynthesis", back: "Converts light energy into chemical energy." },
+            { front: " photosynthesis ", back: "Duplicate front should be ignored." },
+            { front: "Chlorophyll", back: "Green pigment that absorbs light." },
+          ],
+        },
+      }),
+    );
+    const cards = await generateFlashcards({
+      title: "Biology Lecture 1",
+      keyConcepts: [{ term: "Photosynthesis", definition: "Light to chemical energy." }],
+      keyTerms: ["Chlorophyll"],
+      sources: [source],
+    });
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toMatchObject({
+      id: expect.any(String),
+      front: "Photosynthesis",
+      back: "Converts light energy into chemical energy.",
+    });
+    expect(cards[1]).toMatchObject({
+      id: expect.any(String),
+      front: "Chlorophyll",
+      back: "Green pigment that absorbs light.",
+    });
+  });
+
+  it("maps provider and invalid output errors safely", async () => {
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({ output: { cards: [{ front: "", back: "Missing front" }] } }),
+    );
+    genai.models.generateContent.mockRejectedValueOnce(new Error("secret upstream error"));
+    await expect(
+      generateFlashcards({ title: "Bio", keyConcepts: [], keyTerms: [], sources: [source] }),
+    ).rejects.toMatchObject({ code: "INVALID_OUTPUT" });
+    await expect(
+      generateFlashcards({ title: "Bio", keyConcepts: [], keyTerms: [], sources: [source] }),
+    ).rejects.toMatchObject({
+      code: "PROVIDER_ERROR",
+      message: expect.not.stringContaining("secret"),
     });
   });
 });
