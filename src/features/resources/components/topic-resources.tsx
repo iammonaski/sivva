@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowSquareOut,
   BookOpen,
@@ -11,6 +12,7 @@ import {
   PlayCircle,
 } from "@phosphor-icons/react";
 import { skipToken } from "@tanstack/react-query";
+import { ErrorState } from "@/components/shared/error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -184,12 +186,30 @@ function SearchPanel({
             Search will start when you’re back online.
           </p>
         ) : error ? (
-          <div
-            role="alert"
-            className="rounded-md border border-destructive/25 px-3 py-3 text-sm leading-6 wrap-anywhere"
-          >
-            {error.message}
-          </div>
+          <ErrorState
+            variant="inline"
+            title={`Search on ${provider} couldn’t load`}
+            description={
+              error.data?.code === "PRECONDITION_FAILED"
+                ? "This search provider isn’t available in Sivva. Try a different resource tab."
+                : error.data?.code === "NOT_FOUND"
+                  ? "Choose another topic to search for resources."
+                  : error.data?.code === "UNAUTHORIZED"
+                    ? "Sign in again to search for resources."
+                    : error.data?.code === "TOO_MANY_REQUESTS"
+                      ? "This provider has reached its search limit. Try later or use a different resource tab."
+                      : retry
+                        ? "Retry the search or try a different resource tab."
+                        : "Try a different resource tab or choose another topic."
+            }
+            actions={
+              error.data?.code === "UNAUTHORIZED" ? (
+                <Button asChild size="sm">
+                  <Link href="/login">Sign in</Link>
+                </Button>
+              ) : undefined
+            }
+          />
         ) : resources?.length ? (
           <div>
             <p role="status" className="sr-only">

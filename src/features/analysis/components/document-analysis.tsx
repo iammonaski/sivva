@@ -3,6 +3,8 @@
 import { ArrowLeft, BookOpen, ChatCircleText, Compass } from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { ButtonChevron } from "@/components/shared/button-chevron";
+import { ErrorState } from "@/components/shared/error-state";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { StudyText } from "@/components/shared/study-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,6 +35,7 @@ export function DocumentAnalysis({
   topicsQuery: {
     data?: Topic[];
     isLoading: boolean;
+    fetchStatus: "fetching" | "paused" | "idle";
     error: unknown;
     refetch: () => Promise<unknown>;
   };
@@ -60,16 +63,14 @@ export function DocumentAnalysis({
       </div>
     );
 
-  if (query.error)
+  if (query.error || (query.fetchStatus === "paused" && !query.data))
     return (
-      <div role="alert" className="space-y-3">
-        <p className="text-sm text-destructive">
-          {readsGuide ? "Study notes" : "The topic outline"} couldn’t load.
-        </p>
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          Try again
-        </Button>
-      </div>
+      <QueryErrorState
+        title={readsGuide ? "Study notes couldn’t load" : "The topic outline couldn’t load"}
+        error={query.error}
+        refetch={query.refetch}
+        fetchStatus={query.fetchStatus}
+      />
     );
 
   const resumeTopic = topics.find(({ id }) => id === savedTopicId);
@@ -78,15 +79,16 @@ export function DocumentAnalysis({
   return (
     <div className="space-y-5">
       {saveFailed && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-destructive/30 px-3 py-2 text-sm"
-        >
-          Your study position couldn’t be saved.
-          <Button size="sm" variant="outline" onClick={retrySave}>
-            Retry save
-          </Button>
-        </div>
+        <ErrorState
+          variant="inline"
+          title="Your study position couldn’t be saved"
+          description="You can keep reading or try saving your place again."
+          actions={
+            <Button size="sm" variant="outline" onClick={retrySave}>
+              Retry save
+            </Button>
+          }
+        />
       )}
       <div
         key={`${section}-${selectedTopicId ?? ""}`}

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { useSearchParams } from "next/navigation";
 import { trpc } from "@/lib/trpc/client";
 import { Button } from "@/components/ui/button";
@@ -135,15 +137,20 @@ function LibraryContent() {
     return <LibrarySkeleton view={view} />;
   }
 
-  if (query.isError) {
+  if (query.isError || (query.isPaused && !query.data)) {
     return (
-      <section role="alert" className="space-y-3 rounded-xl border border-border bg-surface p-5">
-        <h2 className="text-lg font-medium">Your library couldn’t load</h2>
-        <p className="text-sm text-muted-foreground">{query.error.message}</p>
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          Retry library
-        </Button>
-      </section>
+      <QueryErrorState
+        title="Your library couldn’t load"
+        error={query.error}
+        refetch={query.refetch}
+        fetchStatus={query.fetchStatus}
+        retryLabel="Retry library"
+        fallback={
+          <Button asChild variant="outline">
+            <Link href="/dashboard">Back to dashboard</Link>
+          </Button>
+        }
+      />
     );
   }
 

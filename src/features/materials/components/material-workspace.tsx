@@ -15,7 +15,9 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { NotificationsPopover } from "@/components/layout/notifications-popover";
+import { ErrorState } from "@/components/shared/error-state";
 import { LatticeLoader } from "@/components/shared/lattice-loader";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import {
   AlertDialog,
@@ -420,19 +422,23 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
               <Skeleton className="h-40 w-full" />
             </div>
           ) : material.error || !material.data ? (
-            <div role="alert" className="mx-auto w-full max-w-3xl space-y-3 px-5 py-10 sm:px-10">
-              <h1 className="text-2xl font-medium tracking-tight">
-                The document couldn’t be opened
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                {material.error?.message ?? "Document not found."}
-              </p>
-              {material.error?.data?.code !== "NOT_FOUND" && (
-                <Button variant="outline" onClick={() => void material.refetch()}>
-                  Try again
+            <QueryErrorState
+              variant="page"
+              className="min-h-0 flex-1 overflow-y-auto"
+              title={
+                material.error?.data?.code === "NOT_FOUND"
+                  ? "Document not found"
+                  : "The document couldn’t be opened"
+              }
+              error={material.error}
+              refetch={material.refetch}
+              fetchStatus={material.fetchStatus}
+              fallback={
+                <Button asChild variant="outline">
+                  <Link href="/library">Back to library</Link>
                 </Button>
-              )}
-            </div>
+              }
+            />
           ) : (
             <>
               <div
@@ -478,9 +484,15 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                     </div>
                   </div>
                   {status.error && (
-                    <p role="alert" className="mb-4 text-sm text-destructive">
-                      {status.error.message}
-                    </p>
+                    <QueryErrorState
+                      variant="inline"
+                      className="mb-4"
+                      title="The document status couldn’t be checked"
+                      error={status.error}
+                      refetch={status.refetch}
+                      fetchStatus={status.fetchStatus}
+                      retryLabel="Check status"
+                    />
                   )}
                   {processing ? (
                     <section aria-busy="true" aria-live="polite" className="space-y-4">
@@ -507,32 +519,34 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                       <Skeleton className="h-4 w-3/4" />
                     </section>
                   ) : currentStatus === "error" ? (
-                    <section className="space-y-3" role="alert">
-                      <h2 className="text-xl font-medium">Study notes aren’t available</h2>
-                      <p className="text-sm leading-6 text-muted-foreground">
-                        {canRetryAnalysis
-                          ? "Your document is saved, but we couldn’t generate study notes. You can retry without uploading it again."
+                    <ErrorState
+                      title="Study notes aren’t available"
+                      description={
+                        canRetryAnalysis
+                          ? "Your document is saved. Retry analysis without uploading it again, or read the original."
                           : (status.data?.errorMessage ??
                             material.data.errorMessage ??
-                            "Try uploading another copy of the document.")}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {canRetryAnalysis && (
-                          <Button
-                            disabled={retryAnalysis.isPending}
-                            onClick={() => retryAnalysis.mutate({ id: materialId })}
-                          >
-                            Retry analysis
+                            "Read the original or upload a new copy to try again.")
+                      }
+                      actions={
+                        <>
+                          {canRetryAnalysis && (
+                            <Button
+                              disabled={retryAnalysis.isPending}
+                              onClick={() => retryAnalysis.mutate({ id: materialId })}
+                            >
+                              {retryAnalysis.isPending ? "Starting analysis…" : "Retry analysis"}
+                            </Button>
+                          )}
+                          <Button variant="outline" onClick={() => viewSource()}>
+                            View source
                           </Button>
-                        )}
-                        <Button variant="outline" onClick={() => viewSource()}>
-                          View source
-                        </Button>
-                        {!canRetryAnalysis && (
-                          <UploadDocument label="Upload a new copy" variant="outline" />
-                        )}
-                      </div>
-                    </section>
+                          {!canRetryAnalysis && (
+                            <UploadDocument label="Upload a new copy" variant="outline" />
+                          )}
+                        </>
+                      }
+                    />
                   ) : isHandoff ? (
                     <section className="space-y-3" aria-live="polite">
                       <h2 className="text-xl font-medium">Your study notes are ready</h2>

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowSquareOut, ListChecks } from "@phosphor-icons/react";
 import { skipToken } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
+import { ErrorState } from "@/components/shared/error-state";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SourceReference } from "@/features/materials/client/study-location";
@@ -135,24 +137,32 @@ function PracticePanel({
       </div>
 
       {generate.error && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          {generate.error.message}
-        </p>
+        <ErrorState
+          variant="inline"
+          title="The quiz couldn’t be generated"
+          description={
+            generate.error.data?.code === "UNPROCESSABLE_CONTENT"
+              ? "There isn’t enough information in the notes for a quiz. Try practicing another topic."
+              : generate.error.data?.code === "PRECONDITION_FAILED"
+                ? "Wait until the study notes are ready, then try generating the quiz again."
+                : "Try generating the quiz again in a moment, or go back to your notes."
+          }
+        />
       )}
       {generate.isPending ? (
         <PracticeSkeleton label="Generating topic quiz" />
       ) : view.kind === "home" ? (
-        practice.isPending ? (
+        practice.isLoading ? (
           <PracticeSkeleton label="Loading topic practice" />
-        ) : practice.error ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-sm text-muted-foreground">
-              {practice.error.message}
-            </p>
-            <Button type="button" variant="outline" onClick={() => void practice.refetch()}>
-              Try again
-            </Button>
-          </div>
+        ) : practice.error || (practice.isPaused && !practice.data) ? (
+          <QueryErrorState
+            variant="inline"
+            title="Practice couldn’t load"
+            error={practice.error}
+            refetch={practice.refetch}
+            fetchStatus={practice.fetchStatus}
+            retryLabel="Retry practice"
+          />
         ) : (
           <div className="space-y-5">
             <p className="text-sm leading-6 text-muted-foreground">
@@ -235,9 +245,17 @@ function PracticePanel({
             </fieldset>
           ))}
           {submit.error && (
-            <p role="alert" className="text-sm text-muted-foreground">
-              {submit.error.message}
-            </p>
+            <ErrorState
+              variant="inline"
+              title="Your answers couldn’t be submitted"
+              description={
+                submit.error.data?.code === "CONFLICT"
+                  ? "This attempt was already submitted. Go back to practice to review it or start a new attempt."
+                  : submit.error.data?.code === "UNAUTHORIZED"
+                    ? "Sign in again to submit answers. This attempt will need to be restarted."
+                    : "Your answers are still selected. Check them and try submitting again."
+              }
+            />
           )}
           <div className="flex flex-wrap items-center gap-3">
             <Button
@@ -328,15 +346,15 @@ function PracticePanel({
             </Button>
           </div>
         </div>
-      ) : review.error ? (
-        <div className="space-y-2">
-          <p role="alert" className="text-sm text-muted-foreground">
-            {review.error.message}
-          </p>
-          <Button type="button" variant="outline" onClick={() => void review.refetch()}>
-            Try again
-          </Button>
-        </div>
+      ) : review.error || review.isPaused ? (
+        <QueryErrorState
+          variant="inline"
+          title="The quiz review couldn’t load"
+          error={review.error}
+          refetch={review.refetch}
+          fetchStatus={review.fetchStatus}
+          retryLabel="Retry quiz review"
+        />
       ) : (
         <PracticeSkeleton label="Loading quiz review" />
       )}

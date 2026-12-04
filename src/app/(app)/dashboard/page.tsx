@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SearchInput } from "@/components/shared/search-input";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { UploadDocument } from "@/features/materials/components/upload-document";
 import { DashboardNavbar } from "@/features/dashboard/components/dashboard-navbar";
 import { LectureNotebook } from "@/features/dashboard/components/lecture-notebook";
@@ -113,20 +114,27 @@ export default function DashboardPage() {
           role="status"
           className="mb-2 px-1 text-xs leading-5 text-muted-foreground empty:sr-only"
         >
-          {waiting || results.isError
+          {waiting || results.isError || (results.isPaused && !results.data)
             ? ""
             : `${items.length}${results.data?.hasMore ? "+" : ""} ${items.length === 1 ? "match" : "matches"}`}
         </p>
       )}
       {waiting ? (
         <ListSkeleton />
-      ) : searching && results.isError ? (
-        <div role="alert" className="space-y-2 p-2">
-          <p>Search couldn’t load.</p>
-          <Button variant="outline" onClick={() => void results.refetch()}>
-            Retry search
-          </Button>
-        </div>
+      ) : searching && (results.isError || (results.isPaused && !results.data)) ? (
+        <QueryErrorState
+          variant="inline"
+          title="Search couldn’t load"
+          error={results.error}
+          refetch={results.refetch}
+          fetchStatus={results.fetchStatus}
+          retryLabel="Retry search"
+          fallback={
+            <Button size="sm" variant="outline" onClick={clearSearch}>
+              Clear search
+            </Button>
+          }
+        />
       ) : !items.length ? (
         <div className="rounded-lg bg-muted/55 p-4">
           <h3 className="font-medium">No matching lectures</h3>
@@ -185,22 +193,18 @@ export default function DashboardPage() {
         {searching ? (
           libraryPanel
         ) : !data ? (
-          desk.isError ? (
-            <section
-              role="alert"
-              className="space-y-3 rounded-xl border border-border bg-surface p-5"
-            >
-              <h2 className="text-lg font-medium">Your dashboard couldn’t load</h2>
-              <p className="text-sm text-muted-foreground">
-                Try again or open your library to find your notes.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void desk.refetch()}>Try again</Button>
+          desk.isError || desk.isPaused ? (
+            <QueryErrorState
+              title="Your dashboard couldn’t load"
+              error={desk.error}
+              refetch={desk.refetch}
+              fetchStatus={desk.fetchStatus}
+              fallback={
                 <Button variant="outline" asChild>
                   <Link href="/library">Open library</Link>
                 </Button>
-              </div>
-            </section>
+              }
+            />
           ) : (
             <div role="status" aria-label="Fetching study desk" className="grid gap-4">
               <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface @min-[45rem]/desk:grid-cols-4">

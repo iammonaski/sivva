@@ -21,6 +21,7 @@ import type { AppRouter } from "@/server/trpc/routers/_app";
 import { trpc } from "@/lib/trpc/client";
 import { LatticeLoader } from "@/components/shared/lattice-loader";
 import { LogoMark } from "@/components/shared/logo";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StudyText } from "@/components/shared/study-text";
@@ -369,10 +370,25 @@ export function TutorChat({
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-4/5" />
             </div>
-          ) : history.error && conversationId && !saved ? (
-            <p role="alert" className="text-sm text-destructive">
-              {history.error.message}
-            </p>
+          ) : conversationId && !saved && (history.error || history.isPaused) ? (
+            <QueryErrorState
+              variant="inline"
+              title="This conversation couldn’t load"
+              error={history.error}
+              refetch={history.refetch}
+              fetchStatus={history.fetchStatus}
+              retryLabel="Reload history"
+              fallback={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => selectConversation(null)}
+                >
+                  Start a new chat
+                </Button>
+              }
+            />
           ) : messages.length === 0 && !pending && !failed ? (
             <div className="mt-auto space-y-4 pt-6 pb-1">
               <div className="space-y-3">
@@ -620,9 +636,9 @@ export function TutorChat({
             <p>{error}</p>
           </div>
         )}
-        {conversationId && history.error && (
+        {conversationId && history.error && saved && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {saved && <p role="status">Showing your last loaded messages.</p>}
+            <p role="status">Showing your last loaded messages.</p>
             <Button
               type="button"
               variant="outline"
