@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 import { SiteHeader } from "@/components/layout/site-header";
 import { ButtonChevron } from "@/components/shared/button-chevron";
+import { DarkCarbonSpotlightBackground } from "@/components/shared/dark-carbon-spotlight-background";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -12,10 +13,14 @@ export default function Home() {
     <div className="flex min-h-[100svh] flex-col">
       <SiteHeader />
 
-      <main className="relative flex flex-1 items-center overflow-hidden">
+      <main className="relative isolate flex flex-1 items-center overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(110%_65%_at_50%_-12%,var(--secondary)_0%,var(--accent)_32%,transparent_68%)] opacity-40 dark:opacity-0"
+        />
+        <DarkCarbonSpotlightBackground
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 hidden dark:block"
         />
 
         <div className="mx-auto w-full max-w-3xl px-6 pt-20 pb-24 text-center sm:pt-28 sm:pb-32">
