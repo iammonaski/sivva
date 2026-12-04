@@ -32,6 +32,7 @@ import { analysisRouter } from "@/server/trpc/routers/analysis.router";
 import { appRouter } from "@/server/trpc/routers/_app";
 import { mockYouTubeResponse, youtubeFetch } from "../../../../mocks/youtube";
 import { mockOpenAlexResponse, openAlexFetch } from "../../../../mocks/openalex";
+import { braveFetch, mockBraveResponse } from "../../../../mocks/brave-reading";
 import { getDashboardStats, searchLectures } from "@/features/dashboard/services/dashboard.service";
 import { POST } from "@/app/api/materials/upload/route";
 import { GET } from "@/app/api/materials/[materialId]/file/route";
@@ -775,6 +776,44 @@ describe("topic resources tRPC endpoint", () => {
       await db.update(materials).set({ status: "analyzing" }).where(eq(materials.id, materialId));
       await expect(findVideos(owner)(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
       expect(youtubeFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("validates and authorizes reading searches before sending only the topic title and search hint", async () => {
+    const { materialId } = await readyTutorMaterial();
+    const [topic] = await getTopics({ id: materialId, userId: owner });
+    const second = await readyTutorMaterial();
+    const findReading = (userId: string | null) =>
+      appRouter.createCaller(createCallerContext(userId)).resources.findReading;
+    const input = { materialId, topicId: topic.id, kind: "web" } as const;
+    mockBraveResponse();
+    try {
+      await expect(findReading(null)(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(findReading(other)(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(
+        findReading(owner)({ ...input, materialId: second.materialId }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      // The server must still reject an invalid kind sent by an untyped client.
+      const findUnchecked = appRouter.createCaller(createCallerContext(owner)).resources
+        .findReading as (input: unknown) => Promise<unknown>;
+      await expect(findUnchecked({ ...input, kind: "other" })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+      expect(braveFetch).not.toHaveBeenCalled();
+
+      await expect(findReading(owner)(input)).resolves.toEqual([
+        expect.objectContaining({ reason: `The title mentions “${topic.title}”.` }),
+      ]);
+      expect(braveFetch).toHaveBeenCalledTimes(1);
+      const query = new URL(String(braveFetch.mock.calls[0][0])).searchParams.get("q");
+      expect(query).toBe(`${topic.title} tutorial`);
+      await db.update(materials).set({ status: "analyzing" }).where(eq(materials.id, materialId));
+      await expect(findReading(owner)({ ...input, kind: "textbooks" })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+      expect(braveFetch).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
     }

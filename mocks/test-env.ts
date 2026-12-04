@@ -18,6 +18,7 @@ vi.stubEnv("GOOGLE_CLIENT_SECRET", "test_google_client_secret");
 vi.stubEnv("GEMINI_API_KEY", "test_gemini_key");
 vi.stubEnv("YOUTUBE_API_KEY", "test_youtube_key");
 vi.stubEnv("OPENALEX_API_KEY", undefined);
+vi.stubEnv("BRAVE_SEARCH_API_KEY", "test_brave_key");
 vi.stubEnv("CLOUDINARY_CLOUD_NAME", "test-cloud");
 vi.stubEnv("CLOUDINARY_API_KEY", "test-key");
 vi.stubEnv("CLOUDINARY_API_SECRET", "test-secret");
