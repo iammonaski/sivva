@@ -4,6 +4,7 @@ import { materialRouter } from "./material.router";
 import { analysisRouter } from "./analysis.router";
 import { tutorRouter } from "./tutor-router";
 import { resourcesRouter } from "./resources-router";
+import { practiceRouter } from "./practice-router";
 
 export const appRouter = createTRPCRouter({
   health: publicProcedure.query(() => {
@@ -17,6 +18,7 @@ export const appRouter = createTRPCRouter({
   analysis: analysisRouter,
   tutor: tutorRouter,
   resources: resourcesRouter,
+  practice: practiceRouter,
 });
 
 export type AppRouter = typeof appRouter;

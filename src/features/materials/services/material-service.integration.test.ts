@@ -19,7 +19,9 @@ import { tutorEventSchema } from "@/features/tutor/schemas/tutor";
 import { tutorStarterPrompts } from "@/features/tutor/schemas/tutor-starters";
 import { readTutorStream } from "@/features/tutor/client/read-tutor-stream";
 import { conversations } from "@/lib/db/schema/conversations";
-import { createAnalysis } from "../../../../mocks/analysis-fixtures";
+import { createAnalysis, createGeminiResponse } from "../../../../mocks/analysis-fixtures";
+import { genai, resetGenai } from "../../../../mocks/genai";
+import { createQuizQuestion } from "../../../../mocks/quiz-fixtures";
 import { createCallerContext } from "../../../../mocks/trpc-context";
 import {
   analyzeDocument,
@@ -850,6 +852,109 @@ describe("topic resources tRPC endpoint", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("topic practice tRPC", () => {
+  const caller = (userId: string | null) =>
+    appRouter.createCaller(createCallerContext(userId)).practice;
+
+  async function scope() {
+    const { materialId } = await readyTutorMaterial();
+    const [topic, otherTopic] = await getTopics({ id: materialId, userId: owner });
+    return { materialId, topicId: topic.id, otherTopicId: otherTopic.id };
+  }
+
+  it("generates from private source excerpts, grades server-side, and preserves earlier attempts", async () => {
+    const { materialId, topicId, otherTopicId } = await scope();
+    const input = { materialId, topicId };
+    const api = caller(owner);
+    const question = createQuizQuestion();
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({ output: { questions: [question] } }),
+    );
+    await expect(api.topic(input)).resolves.toEqual({ quiz: null, attempts: [] });
+    const quiz = await api.generate(input);
+    expect(quiz.questions).toEqual([{ prompt: question.prompt, choices: question.choices }]);
+    expect(
+      JSON.parse(String(genai.models.generateContent.mock.calls[0][0].contents)).excerpts[0],
+    ).toEqual({
+      sourceIndex: 1,
+      content: question.sourceQuote,
+    });
+    await expect(api.generate(input)).resolves.toEqual(quiz);
+    expect(genai.models.generateContent).toHaveBeenCalledTimes(1);
+
+    const submission = { ...input, quizId: quiz.id, attemptId: crypto.randomUUID(), answers: [1] };
+    await expect(api.submit({ ...submission, answers: [0, 1] })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await expect(api.submit({ ...submission, topicId: otherTopicId })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(caller(other).submit(submission)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const result = await api.submit(submission);
+    expect(result).toMatchObject({
+      score: 0,
+      total: 1,
+      questions: [
+        {
+          selectedChoice: 1,
+          correctChoice: 0,
+          explanation: question.explanation,
+          source: { pageNumber: 1, quote: question.sourceQuote },
+        },
+      ],
+    });
+    await expect(api.submit(submission)).resolves.toEqual(result);
+    await expect(api.submit({ ...submission, answers: [0] })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(
+      api.submit({ ...submission, attemptId: crypto.randomUUID(), answers: [0] }),
+    ).resolves.toMatchObject({ score: 1 });
+
+    genai.models.generateContent.mockResolvedValueOnce(
+      createGeminiResponse({
+        output: {
+          questions: [createQuizQuestion({ prompt: "How do the notes describe photosynthesis?" })],
+        },
+      }),
+    );
+    const refreshed = await api.generate({ ...input, regenerate: true });
+    expect(refreshed.id).not.toBe(quiz.id);
+    const attemptInput = { ...input, attemptId: result.id };
+    await expect(api.attempt(attemptInput)).resolves.toEqual(result);
+    await expect(caller(other).attempt(attemptInput)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(api.attempt({ ...attemptInput, topicId: otherTopicId })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(await api.topic(input)).toMatchObject({
+      quiz: refreshed,
+      attempts: [expect.anything(), expect.anything()],
+    });
+  });
+
+  it("does not contact Gemini for unavailable or unmatched topics", async () => {
+    const { materialId, topicId } = await scope();
+    const input = { materialId, topicId };
+    await expect(caller(null).generate(input)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller(other).generate(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      caller(owner).generate({ ...input, topicId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await db
+      .update(topics)
+      .set({ title: "Mitosis", summary: "Genetic recombination" })
+      .where(eq(topics.id, topicId));
+    await expect(caller(owner).generate(input)).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+    });
+    await db.update(materials).set({ status: "analyzing" }).where(eq(materials.id, materialId));
+    await expect(caller(owner).generate(input)).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+    expect(genai.models.generateContent).not.toHaveBeenCalled();
   });
 });
 

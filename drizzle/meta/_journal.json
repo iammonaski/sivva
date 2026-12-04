@@ -22,6 +22,13 @@
       "when": 1795880991409,
       "tag": "0002_study_position",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796409828759,
+      "tag": "0003_topic_quizzes",
+      "breakpoints": true
     }
   ]
 }
