@@ -7,8 +7,9 @@ import { StudyText } from "@/components/shared/study-text";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TopicResources } from "@/features/resources/components/topic-resources";
+import { TopicPractice } from "@/features/practice/components/topic-practice";
 import { trpc } from "@/lib/trpc/client";
-import type { NotesSection } from "@/features/materials/client/study-location";
+import type { NotesSection, SourceReference } from "@/features/materials/client/study-location";
 import type { AppRouter } from "@/server/trpc/routers/_app";
 type Topic = inferRouterOutputs<AppRouter>["analysis"]["getTopics"][number];
 
@@ -21,6 +22,7 @@ export function DocumentAnalysis({
   onTopic,
   onAsk,
   onResources,
+  onSource,
   saveFailed,
   retrySave,
 }: {
@@ -37,6 +39,7 @@ export function DocumentAnalysis({
   onTopic: (id: string) => void;
   onAsk: (prompt: string) => void;
   onResources: (topicId: string) => void;
+  onSource: (reference: SourceReference) => void;
   saveFailed: boolean;
   retrySave: () => void;
 }) {
@@ -126,6 +129,7 @@ export function DocumentAnalysis({
                   Find related resources
                 </Button>
               </div>
+              <TopicPractice materialId={materialId} topicId={topic.id} onSource={onSource} />
               <nav
                 aria-label="Topic navigation"
                 className="flex flex-wrap justify-between gap-2 border-t border-border pt-4"

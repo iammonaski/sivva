@@ -207,6 +207,10 @@ Each search uses the selected topic title without sending the file, summary, or 
 
 The [Brave Search](https://brave.com/search/api/) integration for articles, documentation, and [Open Textbook Library](https://open.umn.edu/opentextbooks) titles is hidden in the workspace. The server integration uses `BRAVE_SEARCH_API_KEY`; setting it alone does not show the feature.
 
+### Try a topic quiz
+
+With the topic quiz schema applied and Gemini configured, open a ready document, go to **Topics**, and select **Practice this topic**. Generate a quiz of up to five questions from the uploaded notes, then submit to see your score, explanations, and source excerpts. Use **Retry quiz** to take the same questions without another AI request, or **Generate a new quiz** for a different set. Recent attempts are saved for that topic.
+
 ## Roadmap
 
 - [x] **Phase 1: Upload & Understand**
@@ -222,8 +226,9 @@ The [Brave Search](https://brave.com/search/api/) integration for articles, docu
   - [ ] Relevant articles, documentation, and open textbooks (implemented, hidden in the workspace)
   - [x] Topic-specific open-access papers from OpenAlex
 - [ ] **Phase 3: Practice & Revision**
-  - [ ] Topic-based quiz generation
-  - [ ] Concept flashcards with spaced repetition
+  - [x] Topic-based quizzes with saved attempts and source-linked feedback
+  - [ ] Whole-document quiz generation
+  - [ ] Editable concept flashcards with basic review
 - [ ] **Phase 4: Guided Learning**
   - [ ] Prerequisite concept mapping and adaptive study schedules
 
