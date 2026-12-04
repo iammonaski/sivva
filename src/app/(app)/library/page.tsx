@@ -171,7 +171,7 @@ function LibraryContent() {
       ) : !hasMatches ? (
         <LibraryNoMatches search={search} statusFilter={statusFilter} onReset={resetFilters} />
       ) : view === "grid" ? (
-        <ul className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid min-w-0 grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
           {filteredMaterials.map((material) => (
             <li key={material.id} className="min-w-0">
               <MaterialGridCard

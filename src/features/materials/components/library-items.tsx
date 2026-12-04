@@ -249,7 +249,7 @@ export function MaterialGridCard({ material, onDelete, isDeleting }: MaterialCar
   const actionLabel = ready ? "Open workspace" : failed ? "Review issue" : "View progress";
 
   return (
-    <article className="group relative flex min-w-0 flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-all duration-200 hover:border-primary/40 hover:bg-muted/20 sm:p-5">
+    <article className="group relative flex h-full min-w-0 flex-col justify-between rounded-xl border border-border bg-surface p-4 transition-all duration-200 hover:border-primary/40 hover:bg-muted/20 sm:p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
