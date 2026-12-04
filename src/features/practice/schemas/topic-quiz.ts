@@ -23,6 +23,13 @@ export const submitQuizInput = quizAttemptInput.extend({
   answers: z.array(quizChoiceSchema).min(1).max(MAX_QUIZ_QUESTIONS),
 });
 
+export const documentQuizInput = z.strictObject({ materialId: z.uuid() });
+export const documentQuizAttemptInput = documentQuizInput.extend({ attemptId: z.uuid() });
+export const submitDocumentQuizInput = documentQuizAttemptInput.extend({
+  quizId: z.uuid(),
+  answers: z.array(quizChoiceSchema).min(1).max(MAX_QUIZ_QUESTIONS),
+});
+
 export type QuizQuestion = Omit<
   z.infer<typeof generatedQuestionSchema>,
   "sourceIndex" | "sourceQuote"
