@@ -11,6 +11,7 @@ import {
   FolderSimple,
   Gear,
   List,
+  ListChecks,
   Moon,
   SignOut,
   SquaresFour,
@@ -37,6 +38,7 @@ import { cn } from "@/lib/utils";
 export const WORKSPACE_LINKS = [
   { label: "Dashboard", href: "/dashboard", icon: SquaresFour },
   { label: "Library", href: "/library", icon: FolderSimple },
+  { label: "Practice", href: "/practice", icon: ListChecks },
 ];
 
 const THEMES = [

@@ -6,16 +6,18 @@ import { generateTopicQuiz } from "@/lib/ai/gemini-practice";
 import { db } from "@/lib/db";
 import { materials, quizAttempts, topicQuizzes, topics } from "@/lib/db/schema";
 import { PracticeError } from "../practice-error";
+import {
+  practiceInsufficientSource,
+  practiceNotFound,
+  publicQuiz,
+  recordQuizAttempt,
+  reviewAttempt,
+} from "./quiz-helpers";
 
 type TopicScope = { materialId: string; topicId: string; userId: string };
-type Quiz = typeof topicQuizzes.$inferSelect;
-type Attempt = typeof quizAttempts.$inferSelect;
 
-const notFound = () =>
-  new PracticeError("NOT_FOUND", "Practice content not found or access denied.");
 const insufficient = () =>
-  new PracticeError(
-    "NOT_ENOUGH_SOURCE",
+  practiceInsufficientSource(
     "There wasn’t enough information in the notes to generate a quiz for this topic.",
   );
 
@@ -25,30 +27,10 @@ async function requireTopic({ materialId, topicId, userId }: TopicScope) {
     .from(topics)
     .innerJoin(materials, eq(topics.materialId, materials.id))
     .where(and(eq(topics.id, topicId), eq(materials.id, materialId), eq(materials.userId, userId)));
-  if (!topic) throw notFound();
+  if (!topic) throw practiceNotFound();
   if (topic.status !== "ready")
     throw new PracticeError("NOT_READY", "Wait for your study notes before starting a quiz.");
   return topic;
-}
-
-function publicQuiz(quiz: Quiz) {
-  return {
-    id: quiz.id,
-    questions: quiz.questions.map(({ prompt, choices }) => ({ prompt, choices })),
-  };
-}
-
-function reviewAttempt(quiz: Quiz, attempt: Attempt) {
-  return {
-    id: attempt.id,
-    quizId: quiz.id,
-    score: attempt.score,
-    total: attempt.total,
-    questions: quiz.questions.map((question, index) => ({
-      ...question,
-      selectedChoice: attempt.answers[index],
-    })),
-  };
 }
 
 function latestQuiz(topicId: string) {
@@ -90,7 +72,7 @@ export async function createTopicQuiz(input: TopicScope & { regenerate: boolean 
     question: `${topic.title}\n${topic.summary}`,
   }).catch((error: unknown) => {
     if (error instanceof TutorError) {
-      if (error.code === "NOT_FOUND") throw notFound();
+      if (error.code === "NOT_FOUND") throw practiceNotFound();
       if (error.code === "NOT_READY")
         throw new PracticeError("NOT_READY", "Wait for your study notes before starting a quiz.");
     }
@@ -106,7 +88,7 @@ export async function createTopicQuiz(input: TopicScope & { regenerate: boolean 
   await requireTopic(input);
   const [quiz] = await db
     .insert(topicQuizzes)
-    .values({ topicId: input.topicId, questions })
+    .values({ materialId: input.materialId, topicId: input.topicId, questions })
     .returning();
   return publicQuiz(quiz);
 }
@@ -118,7 +100,7 @@ export async function getQuizAttempt(input: TopicScope & { attemptId: string }) 
     .from(quizAttempts)
     .innerJoin(topicQuizzes, eq(quizAttempts.quizId, topicQuizzes.id))
     .where(and(eq(quizAttempts.id, input.attemptId), eq(topicQuizzes.topicId, input.topicId)));
-  if (!row) throw notFound();
+  if (!row) throw practiceNotFound();
   return reviewAttempt(row.quiz, row.attempt);
 }
 
@@ -130,35 +112,6 @@ export async function submitTopicQuiz(
     .select()
     .from(topicQuizzes)
     .where(and(eq(topicQuizzes.id, input.quizId), eq(topicQuizzes.topicId, input.topicId)));
-  if (!quiz) throw notFound();
-  if (input.answers.length !== quiz.questions.length)
-    throw new PracticeError("INVALID_ANSWERS", "Answer every question before submitting.");
-
-  const score = quiz.questions.filter(
-    ({ correctChoice }, index) => correctChoice === input.answers[index],
-  ).length;
-  const [inserted] = await db
-    .insert(quizAttempts)
-    .values({
-      id: input.attemptId,
-      quizId: quiz.id,
-      answers: input.answers,
-      score,
-      total: quiz.questions.length,
-    })
-    .onConflictDoNothing()
-    .returning();
-  if (inserted) return reviewAttempt(quiz, inserted);
-
-  // A network retry of the same submission must not count as another attempt.
-  const [previous] = await db
-    .select()
-    .from(quizAttempts)
-    .where(and(eq(quizAttempts.id, input.attemptId), eq(quizAttempts.quizId, quiz.id)));
-  if (previous && previous.answers.every((answer, index) => answer === input.answers[index]))
-    return reviewAttempt(quiz, previous);
-  throw new PracticeError(
-    "ATTEMPT_CONFLICT",
-    "This attempt was already submitted. Start a new attempt to submit different answers.",
-  );
+  if (!quiz) throw practiceNotFound();
+  return recordQuizAttempt({ quiz, attemptId: input.attemptId, answers: input.answers });
 }

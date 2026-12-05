@@ -2,10 +2,34 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { PracticeError } from "@/features/practice/practice-error";
 import {
+  completeFlashcardSessionInput,
+  materialPracticeInput,
+  updateFlashcardsInput,
+} from "@/features/practice/schemas/flashcards";
+import {
+  documentQuizAttemptInput,
+  documentQuizInput,
   quizAttemptInput,
+  submitDocumentQuizInput,
   submitQuizInput,
   topicQuizInput,
 } from "@/features/practice/schemas/topic-quiz";
+import {
+  createDocumentQuiz,
+  getDocumentPractice,
+  getDocumentQuizAttempt,
+  submitDocumentQuiz,
+} from "@/features/practice/services/document-quiz-service";
+import {
+  completeFlashcardSession,
+  createFlashcards,
+  getFlashcards,
+  updateFlashcards,
+} from "@/features/practice/services/flashcard-service";
+import {
+  getPracticeNote,
+  listPracticeNotes,
+} from "@/features/practice/services/practice-note-service";
 import {
   createTopicQuiz,
   getQuizAttempt,
@@ -32,6 +56,17 @@ function mapError(error: unknown): never {
 }
 
 export const practiceRouter = createTRPCRouter({
+  listNotes: protectedProcedure
+    .input(
+      z.strictObject({
+        query: z.string().trim().max(200),
+        cursor: z.int().nonnegative().nullish(),
+      }),
+    )
+    .query(({ input, ctx }) => listPracticeNotes({ ...input, userId: ctx.user.id })),
+  note: protectedProcedure
+    .input(materialPracticeInput)
+    .query(({ input, ctx }) => getPracticeNote({ ...input, userId: ctx.user.id })),
   topic: protectedProcedure
     .input(topicQuizInput)
     .query(({ input, ctx }) => getTopicPractice({ ...input, userId: ctx.user.id }).catch(mapError)),
@@ -48,4 +83,44 @@ export const practiceRouter = createTRPCRouter({
   attempt: protectedProcedure
     .input(quizAttemptInput)
     .query(({ input, ctx }) => getQuizAttempt({ ...input, userId: ctx.user.id }).catch(mapError)),
+
+  document: protectedProcedure
+    .input(documentQuizInput)
+    .query(({ input, ctx }) =>
+      getDocumentPractice({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+  generateDocumentQuiz: protectedProcedure
+    .input(documentQuizInput.extend({ regenerate: z.boolean().default(false) }))
+    .mutation(({ input, ctx }) =>
+      createDocumentQuiz({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+  submitDocumentQuiz: protectedProcedure
+    .input(submitDocumentQuizInput)
+    .mutation(({ input, ctx }) =>
+      submitDocumentQuiz({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+  documentAttempt: protectedProcedure
+    .input(documentQuizAttemptInput)
+    .query(({ input, ctx }) =>
+      getDocumentQuizAttempt({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+
+  flashcards: protectedProcedure
+    .input(materialPracticeInput)
+    .query(({ input, ctx }) => getFlashcards({ ...input, userId: ctx.user.id }).catch(mapError)),
+  generateFlashcards: protectedProcedure
+    .input(materialPracticeInput.extend({ regenerate: z.boolean().default(false) }))
+    .mutation(({ input, ctx }) =>
+      createFlashcards({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+  updateFlashcards: protectedProcedure
+    .input(updateFlashcardsInput)
+    .mutation(({ input, ctx }) =>
+      updateFlashcards({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+  completeFlashcardSession: protectedProcedure
+    .input(completeFlashcardSessionInput)
+    .mutation(({ input, ctx }) =>
+      completeFlashcardSession({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
 });
