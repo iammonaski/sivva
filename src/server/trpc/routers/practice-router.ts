@@ -61,9 +61,12 @@ export const practiceRouter = createTRPCRouter({
       z.strictObject({
         query: z.string().trim().max(200),
         cursor: z.int().nonnegative().nullish(),
+        direction: z.enum(["forward", "backward"]).optional(),
       }),
     )
-    .query(({ input, ctx }) => listPracticeNotes({ ...input, userId: ctx.user.id })),
+    .query(({ input, ctx }) =>
+      listPracticeNotes({ userId: ctx.user.id, query: input.query, cursor: input.cursor }),
+    ),
   note: protectedProcedure
     .input(materialPracticeInput)
     .query(({ input, ctx }) => getPracticeNote({ ...input, userId: ctx.user.id })),

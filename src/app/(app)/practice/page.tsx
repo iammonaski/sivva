@@ -7,7 +7,7 @@ import { PracticeHub, PracticeHubSkeleton } from "@/features/practice/components
 
 export default function PracticePage() {
   return (
-    <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-5">
+    <div data-practice className="grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-5">
       <WorkspaceHeader>
         <ListChecks className="size-4" aria-hidden="true" /> Practice
       </WorkspaceHeader>
