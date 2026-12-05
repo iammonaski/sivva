@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowClockwise, CaretLeft, CaretRight, DownloadSimple } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight, DownloadSimple } from "@phosphor-icons/react";
+import { ErrorState } from "@/components/shared/error-state";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc/client";
@@ -211,24 +213,23 @@ function PdfSource({
         )}
       </div>
       {failed || failedPage === pageNumber ? (
-        <div role="alert" className="space-y-3 rounded-lg border border-border bg-surface p-5">
-          <p className="text-sm">
-            {failed ? "The PDF preview couldn’t load." : "This page couldn’t be displayed."} You can
-            still download the original.
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setFailed(false);
-              setFailedPage(null);
-              setPdf(null);
-              setAttempt(attempt + 1);
-            }}
-          >
-            <ArrowClockwise aria-hidden="true" />
-            Try again
-          </Button>
-        </div>
+        <ErrorState
+          title={failed ? "The PDF preview couldn’t load" : "This page couldn’t be displayed"}
+          description="Try the preview again or download the original below."
+          actions={
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFailed(false);
+                setFailedPage(null);
+                setPdf(null);
+                setAttempt((previous) => previous + 1);
+              }}
+            >
+              Retry preview
+            </Button>
+          }
+        />
       ) : (
         <div className="rounded-xl border border-border bg-muted/40 p-2 sm:p-4">
           {pdf ? (
@@ -281,13 +282,14 @@ function DocxSource({ materialId, heading }: { materialId: string; heading: stri
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />
         </div>
-      ) : source.error ? (
-        <div role="alert" className="space-y-3">
-          <p className="text-sm text-muted-foreground">{source.error.message}</p>
-          <Button variant="outline" onClick={() => void source.refetch()}>
-            Try again
-          </Button>
-        </div>
+      ) : source.error || (source.isPaused && !source.data) ? (
+        <QueryErrorState
+          title="The document text couldn’t load"
+          error={source.error}
+          refetch={source.refetch}
+          fetchStatus={source.fetchStatus}
+          retryLabel="Retry text preview"
+        />
       ) : (
         source.data?.map((section, index) => (
           <section

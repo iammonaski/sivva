@@ -146,24 +146,32 @@ function PracticePanel({
       </div>
 
       {generate.error && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          {generate.error.message}
-        </p>
+        <ErrorState
+          variant="inline"
+          title="The quiz couldn’t be generated"
+          description={
+            generate.error.data?.code === "UNPROCESSABLE_CONTENT"
+              ? "There isn’t enough information in the notes for a quiz. Try practicing another topic."
+              : generate.error.data?.code === "PRECONDITION_FAILED"
+                ? "Wait until the study notes are ready, then try generating the quiz again."
+                : "Try generating the quiz again in a moment, or go back to your notes."
+          }
+        />
       )}
       {generate.isPending ? (
         <PracticeSkeleton label="Generating topic quiz" />
       ) : view.kind === "home" ? (
-        practice.isPending ? (
+        practice.isLoading ? (
           <PracticeSkeleton label="Loading topic practice" />
-        ) : practice.error ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-sm text-muted-foreground">
-              {practice.error.message}
-            </p>
-            <Button type="button" variant="outline" onClick={() => void practice.refetch()}>
-              Try again
-            </Button>
-          </div>
+        ) : practice.error || (practice.isPaused && !practice.data) ? (
+          <QueryErrorState
+            variant="inline"
+            title="Practice couldn’t load"
+            error={practice.error}
+            refetch={practice.refetch}
+            fetchStatus={practice.fetchStatus}
+            retryLabel="Retry practice"
+          />
         ) : (
           <div className="space-y-5">
             <p className="text-sm leading-6 text-muted-foreground">
