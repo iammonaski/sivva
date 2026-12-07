@@ -41,7 +41,7 @@ export function PracticeNotePicker({
           sideOffset={6}
           collisionPadding={12}
           aria-label="Choose a note"
-          className="z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) max-w-(--radix-popover-content-available-width) flex-col gap-1 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-sm"
+          className="z-50 flex max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-1.5rem)] min-w-(--radix-popover-trigger-width) flex-col gap-2.5 rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-sm sm:w-96"
         >
           <NoteSearch
             selectedId={note.id}
@@ -95,7 +95,7 @@ function NoteSearch({
           className="pl-9"
         />
       </div>
-      <div className="max-h-72 min-h-0 overflow-y-auto overscroll-contain p-0.5">
+      <div className="max-h-72 min-h-0 overflow-y-auto overscroll-contain">
         {term !== query || notes.isPending ? (
           <div role="status" aria-label="Finding notes" className="space-y-3 px-3 py-3">
             <Skeleton className="h-4 w-3/4" />
@@ -105,27 +105,27 @@ function NoteSearch({
         ) : (
           <>
             {items.length > 0 ? (
-              <ul aria-label={query ? "Matching notes" : "Recent notes"}>
+              <ul aria-label={query ? "Matching notes" : "Recent notes"} className="space-y-1.5">
                 {items.map((item) => (
                   <li key={item.id}>
                     <Button
                       type="button"
                       variant="ghost"
                       aria-current={item.id === selectedId ? "true" : undefined}
-                      className="h-auto min-h-11 w-full justify-start rounded-sm px-2.5 text-left aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground md:min-h-9"
+                      className="h-auto w-full justify-start gap-2.5 rounded-md px-3 py-2.5 text-left aria-[current=true]:bg-muted aria-[current=true]:text-foreground"
                       onClick={() => onSelect(item)}
                     >
-                      <FileText className="text-primary" aria-hidden="true" />
+                      <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{item.title}</span>
+                        <span className="block truncate text-sm font-medium">{item.title}</span>
                         {item.fileName !== item.title && (
-                          <span className="block truncate text-xs font-normal text-muted-foreground">
+                          <span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">
                             {item.fileName}
                           </span>
                         )}
                       </span>
                       {item.id === selectedId && (
-                        <Check className="text-primary" aria-hidden="true" />
+                        <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" />
                       )}
                     </Button>
                   </li>

@@ -1,29 +1,54 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowsClockwise, Check, PencilSimple, Plus, Repeat, Trash } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowsClockwise,
+  ArrowLeft,
+  Check,
+  PencilSimple,
+  Play,
+  Plus,
+  Repeat,
+  Trash,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_FLASHCARDS, type FlashcardItem } from "@/features/practice/schemas/flashcards";
 import { trpc } from "@/lib/trpc/client";
 import { PracticeSkeleton } from "./quiz-parts";
+import { PracticeSession } from "./practice-session";
 
 type Mode = "study" | "edit";
 
 /** Interactive, editable flashcard deck with flip study mode and session tracking. */
-export function FlashcardDeck({ materialId }: { materialId: string }) {
+export function FlashcardDeck({
+  materialId,
+  variant = "inline",
+}: {
+  materialId: string;
+  variant?: "inline" | "hub";
+}) {
   const utils = trpc.useUtils();
   const scope = { materialId };
   const query = trpc.practice.flashcards.useQuery(scope);
   const [mode, setMode] = useState<Mode>("study");
 
   // Study session state
-  const [studyQueue, setStudyQueue] = useState<FlashcardItem[] | null>(null);
+  const [studyQueue, setStudyQueue] = useState<FlashcardItem[]>([]);
+  const [reviewingMissed, setReviewingMissed] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [knownIds, setKnownIds] = useState<string[]>([]);
   const [missedCards, setMissedCards] = useState<FlashcardItem[]>([]);
   const [sessionDone, setSessionDone] = useState(false);
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const studyToggle = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (sessionOpen) (sessionDone ? summary.current : card.current)?.focus();
+  }, [cardIndex, sessionDone, sessionOpen]);
 
   // Edit / add state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -32,8 +57,10 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
   const [newFront, setNewFront] = useState("");
   const [newBack, setNewBack] = useState("");
 
-  const resetStudy = (cards?: FlashcardItem[]) => {
-    setStudyQueue(cards ?? null);
+  const resetStudy = (cards: FlashcardItem[], missedOnly = false) => {
+    completeSession.reset();
+    setStudyQueue(cards);
+    setReviewingMissed(missedOnly);
     setCardIndex(0);
     setFlipped(false);
     setKnownIds([]);
@@ -44,7 +71,6 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
   const generate = trpc.practice.generateFlashcards.useMutation({
     onSuccess(deck) {
       utils.practice.flashcards.setData(scope, { deck });
-      resetStudy();
       setMode("study");
     },
   });
@@ -53,7 +79,6 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
     onSuccess(deck) {
       utils.practice.flashcards.setData(scope, { deck });
       setEditingId(null);
-      resetStudy();
     },
   });
 
@@ -61,33 +86,36 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
     onSuccess(deck) {
       utils.practice.flashcards.setData(scope, { deck });
     },
+    onError() {
+      // The server may have recorded the completion even if the response was lost.
+      void utils.practice.flashcards.invalidate(scope);
+    },
   });
 
   const deck = query.data?.deck ?? null;
   const allCards = deck?.cards ?? [];
-  const activeCards = studyQueue ?? allCards;
-  const currentCard = activeCards[cardIndex];
+  const currentCard = studyQueue[cardIndex];
   const busy = generate.isPending || saveCards.isPending || completeSession.isPending;
 
   function handleMark(known: boolean) {
-    if (!currentCard) return;
+    if (!currentCard || !flipped || busy || sessionDone) return;
     const nextKnown = known ? [...knownIds, currentCard.id] : knownIds;
     const nextMissed = known ? missedCards : [...missedCards, currentCard];
     setKnownIds(nextKnown);
     setMissedCards(nextMissed);
 
-    if (cardIndex + 1 < activeCards.length) {
+    if (cardIndex + 1 < studyQueue.length) {
       setCardIndex(cardIndex + 1);
       setFlipped(false);
       return;
     }
 
     setSessionDone(true);
-    if (!studyQueue && allCards.length > 0) {
+    if (!reviewingMissed) {
       completeSession.mutate({
         materialId,
         knownCount: nextKnown.length,
-        totalCount: activeCards.length,
+        totalCount: studyQueue.length,
       });
     }
   }
@@ -130,7 +158,7 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
 
   if (query.isPending) return <PracticeSkeleton label="Loading flashcards" />;
 
-  if (query.error) {
+  if (query.error && !query.data) {
     return (
       <div className="space-y-2">
         <p role="alert" className="text-sm text-muted-foreground">
@@ -145,12 +173,21 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
 
   if (generate.isPending) return <PracticeSkeleton label="Generating flashcards" />;
 
-  if (!deck || allCards.length === 0) {
+  if (!deck || (!sessionOpen && allCards.length === 0)) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm leading-6 text-muted-foreground">
-          Generate editable flashcards from your key concepts and terms, or add your own cards.
-        </p>
+      <div
+        className={
+          variant === "hub"
+            ? "space-y-5 rounded-xl border border-border bg-surface p-5 sm:p-6"
+            : "space-y-4"
+        }
+      >
+        <div className="space-y-1">
+          {variant === "hub" && <h3 className="text-lg font-medium tracking-tight">Flashcards</h3>}
+          <p className="text-sm leading-6 text-muted-foreground">
+            Generate editable flashcards from your key concepts and terms, or add your own cards.
+          </p>
+        </div>
         {generate.error && (
           <p role="alert" className="text-sm text-muted-foreground">
             {generate.error.message}
@@ -184,53 +221,77 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
     );
   }
 
+  const isHub = variant === "hub";
+  const lastPercent =
+    deck.lastKnownCount !== null && deck.lastTotalCount
+      ? Math.round((deck.lastKnownCount / deck.lastTotalCount) * 100)
+      : null;
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm text-muted-foreground">
-          <span>
-            {allCards.length} {allCards.length === 1 ? "card" : "cards"}
-          </span>
-          {deck.completedSessions > 0 &&
-            deck.lastKnownCount !== null &&
-            deck.lastTotalCount !== null && (
-              <span className="block">
-                {deck.completedSessions} {deck.completedSessions === 1 ? "session" : "sessions"}{" "}
-                completed.
-                {` Last session: ${deck.lastKnownCount} of ${deck.lastTotalCount} known.`}
-              </span>
+      {(!isHub || mode === "edit") && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm text-muted-foreground">
+            <span>
+              {allCards.length} {allCards.length === 1 ? "card" : "cards"}
+            </span>
+            {deck.completedSessions > 0 &&
+              deck.lastKnownCount !== null &&
+              deck.lastTotalCount !== null && (
+                <span className="block">
+                  {deck.completedSessions} {deck.completedSessions === 1 ? "session" : "sessions"}{" "}
+                  completed.
+                  {` Last session: ${deck.lastKnownCount} of ${deck.lastTotalCount} known.`}
+                </span>
+              )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {isHub ? (
+              <Button
+                ref={studyToggle}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setMode("study")}
+              >
+                <ArrowLeft aria-hidden="true" />
+                Back to deck
+              </Button>
+            ) : (
+              <>
+                <Button
+                  ref={studyToggle}
+                  type="button"
+                  variant={mode === "study" ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setMode("study")}
+                >
+                  Study
+                </Button>
+                <Button
+                  type="button"
+                  variant={mode === "edit" ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setMode("edit")}
+                >
+                  <PencilSimple aria-hidden="true" />
+                  Edit cards
+                </Button>
+              </>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => generate.mutate({ materialId, regenerate: true })}
+            >
+              <ArrowsClockwise aria-hidden="true" />
+              Regenerate
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant={mode === "study" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setMode("study")}
-          >
-            Study
-          </Button>
-          <Button
-            type="button"
-            variant={mode === "edit" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setMode("edit")}
-          >
-            <PencilSimple aria-hidden="true" />
-            Edit cards
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => generate.mutate({ materialId, regenerate: true })}
-          >
-            <ArrowsClockwise aria-hidden="true" />
-            Regenerate
-          </Button>
-        </div>
-      </div>
+      )}
 
       {generate.error && (
         <p role="alert" className="text-sm text-muted-foreground">
@@ -243,72 +304,234 @@ export function FlashcardDeck({ materialId }: { materialId: string }) {
         </p>
       )}
 
-      {mode === "study" ? (
-        sessionDone ? (
-          <div className="space-y-4 rounded-lg border border-border bg-accent/40 p-5">
-            <p role="status" className="text-base font-medium text-accent-foreground">
-              Session complete: {knownIds.length} of {activeCards.length} known
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {missedCards.length > 0 && (
-                <Button type="button" onClick={() => resetStudy(missedCards)}>
-                  <Repeat aria-hidden="true" />
-                  Practice missed cards ({missedCards.length})
-                </Button>
-              )}
+      {mode === "study" && !isHub && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          <Button
+            disabled={busy || !allCards.length}
+            onClick={() => {
+              resetStudy(allCards);
+              setSessionOpen(true);
+            }}
+          >
+            Start flashcards
+          </Button>
+        </div>
+      )}
+
+      {mode === "study" && isHub && (
+        <div className="space-y-7">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5 lg:min-h-[102px]">
+            <div className="min-w-0 space-y-1">
+              <h2 className="text-2xl font-medium tracking-tight sm:text-[32px] sm:leading-10">
+                Flashcard deck
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {allCards.length} {allCards.length === 1 ? "card" : "cards"} · Recall each answer
+                before flipping, then repeat missed cards.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                ref={studyToggle}
+                disabled={busy || !allCards.length}
+                onClick={() => {
+                  resetStudy(allCards);
+                  setSessionOpen(true);
+                }}
+              >
+                <Play weight="fill" aria-hidden="true" />
+                Start flashcards
+              </Button>
               <Button
                 type="button"
-                variant={missedCards.length > 0 ? "outline" : "default"}
-                onClick={() => resetStudy()}
+                variant="outline"
+                disabled={busy}
+                onClick={() => setMode("edit")}
               >
-                Study all again
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setMode("edit")}>
+                <PencilSimple aria-hidden="true" />
                 Edit cards
               </Button>
-            </div>
-          </div>
-        ) : currentCard ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Card {cardIndex + 1} of {activeCards.length}
-              </span>
-              <span>{flipped ? "Answer" : "Prompt"}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFlipped((prev) => !prev)}
-              aria-pressed={flipped}
-              className="flex min-h-44 w-full flex-col items-center justify-center rounded-xl border border-border bg-card p-6 text-center transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <span className="mb-2 text-xs font-medium text-muted-foreground">
-                {flipped ? "Back · Click to flip" : "Front · Click to reveal answer"}
-              </span>
-              <span className="max-w-prose text-base leading-7 font-medium wrap-anywhere sm:text-lg">
-                {flipped ? currentCard.back : currentCard.front}
-              </span>
-            </button>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" variant="outline" onClick={() => setFlipped((prev) => !prev)}>
-                {flipped ? "Show prompt" : "Show answer"}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => generate.mutate({ materialId, regenerate: true })}
+              >
+                <ArrowsClockwise aria-hidden="true" />
+                Regenerate
               </Button>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => handleMark(false)}
-                >
-                  Review again
-                </Button>
-                <Button type="button" disabled={busy} onClick={() => handleMark(true)}>
-                  <Check aria-hidden="true" />
-                  Got it
-                </Button>
-              </div>
             </div>
           </div>
+
+          {allCards[0] && (
+            <div className="rounded-xl border border-border bg-surface p-6 text-center sm:p-8">
+              <span className="block text-xs font-medium text-muted-foreground">
+                Preview · Card 1 of {allCards.length}
+              </span>
+              <p className="mx-auto mt-3 max-w-prose text-base leading-7 font-medium wrap-anywhere sm:text-lg">
+                {allCards[0].front}
+              </p>
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-surface px-4 py-4">
+              <span className="block text-xs text-muted-foreground">Cards</span>
+              <span className="mt-1 block text-2xl font-medium tracking-tight tabular-nums">
+                {allCards.length}
+                <span className="text-sm font-normal text-muted-foreground">/{MAX_FLASHCARDS}</span>
+              </span>
+            </div>
+            <div className="rounded-xl border border-border bg-surface px-4 py-4">
+              <span className="block text-xs text-muted-foreground">Sessions</span>
+              <span className="mt-1 block text-2xl font-medium tracking-tight tabular-nums">
+                {deck.completedSessions}
+              </span>
+            </div>
+            <div className="rounded-xl border border-border bg-surface px-4 py-4">
+              <span className="block text-xs text-muted-foreground">Last session</span>
+              {lastPercent !== null &&
+              deck.lastKnownCount !== null &&
+              deck.lastTotalCount !== null ? (
+                <div className="mt-1.5 space-y-1.5">
+                  <span className="block text-sm font-medium tabular-nums">
+                    {deck.lastKnownCount}/{deck.lastTotalCount} known ({lastPercent}%)
+                  </span>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{ width: `${lastPercent}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <span className="mt-1 block text-sm text-muted-foreground">Not started</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {mode === "study" ? (
+        sessionOpen ? (
+          <PracticeSession
+            title="Flashcards"
+            description="Try recalling the answer before you reveal it."
+            onExit={() => setSessionOpen(false)}
+            busy={busy}
+            confirmOnExit={!sessionDone || completeSession.isError}
+            initialFocusRef={card}
+            returnFocusRef={studyToggle}
+          >
+            {sessionDone ? (
+              <div className="space-y-4 rounded-lg border border-border bg-accent/40 p-5">
+                <h3 ref={summary} tabIndex={-1} className="text-base font-medium">
+                  Session complete: {knownIds.length} of {studyQueue.length} known
+                </h3>
+                {completeSession.isPending && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Saving your session…
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setSessionOpen(false)}
+                  >
+                    Back to deck
+                  </Button>
+                  {missedCards.length > 0 && (
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => resetStudy(missedCards, true)}
+                    >
+                      <Repeat aria-hidden="true" />
+                      Practice missed cards ({missedCards.length})
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    disabled={busy || !allCards.length}
+                    variant={missedCards.length > 0 ? "outline" : "default"}
+                    onClick={() => resetStudy(allCards)}
+                  >
+                    Study all again
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setSessionOpen(false);
+                      setMode("edit");
+                    }}
+                  >
+                    Edit cards
+                  </Button>
+                </div>
+                {completeSession.error && (
+                  <p role="alert" className="text-sm text-muted-foreground">
+                    We couldn’t confirm that this session was saved. Check the latest session count
+                    on your deck.
+                  </p>
+                )}
+              </div>
+            ) : currentCard ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="font-medium">
+                    Card {cardIndex + 1} of {studyQueue.length}
+                  </span>
+                  <span className="rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground">
+                    {flipped ? "Answer" : "Prompt"}
+                  </span>
+                </div>
+                <button
+                  ref={card}
+                  type="button"
+                  onClick={() => setFlipped((prev) => !prev)}
+                  aria-pressed={flipped}
+                  className={`flex min-h-64 w-full flex-col items-center justify-center rounded-xl border p-6 text-center transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:min-h-80 ${flipped ? "border-primary/30 bg-accent/65" : "border-border bg-surface"}`}
+                >
+                  <span className="mb-2 text-xs font-medium text-muted-foreground">
+                    {flipped ? "Back · Show prompt" : "Front · Reveal answer"}
+                  </span>
+                  <span className="max-w-prose text-base leading-7 font-medium wrap-anywhere sm:text-lg">
+                    {flipped ? currentCard.back : currentCard.front}
+                  </span>
+                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setFlipped((prev) => !prev)}
+                  >
+                    {flipped ? "Show prompt" : "Show answer"}
+                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || !flipped}
+                      onClick={() => handleMark(false)}
+                    >
+                      Review again
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={busy || !flipped}
+                      onClick={() => handleMark(true)}
+                    >
+                      <Check aria-hidden="true" />
+                      Got it
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </PracticeSession>
         ) : null
       ) : (
         <div className="space-y-5">

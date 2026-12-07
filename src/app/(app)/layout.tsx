@@ -23,7 +23,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         tabIndex={-1}
         className="min-w-0 flex-1 overflow-x-clip outline-none lg:overflow-y-auto"
       >
-        <div className="mx-auto max-w-6xl px-4 pb-8 has-[>[data-dashboard]]:max-w-none has-[>[data-library]]:max-w-none has-[>[data-practice]]:max-w-none sm:px-6 sm:pb-10 lg:px-10 lg:py-8 lg:has-[.workspace-header-sticky]:pt-0">
+        <div className="mx-auto max-w-6xl px-4 pb-8 has-[>[data-dashboard]]:max-w-none has-[>[data-library]]:max-w-none has-[>[data-practice]]:h-full has-[>[data-practice]]:max-w-none has-[>[data-practice]]:px-0 has-[>[data-practice]]:pb-0 sm:px-6 sm:pb-10 lg:px-10 lg:py-8 lg:has-[.workspace-header-sticky]:pt-0 lg:has-[>[data-practice]]:py-0">
           {children}
         </div>
       </main>
