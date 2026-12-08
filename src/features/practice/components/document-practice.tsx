@@ -27,11 +27,13 @@ export function DocumentPractice({
   onSource,
   session,
   controls,
+  onBackToSetup,
 }: {
   materialId: string;
   onSource: (source: SourceReference) => void;
   session?: QuizSessionOptions;
   controls?: ReactNode;
+  onBackToSetup?: () => void;
 }) {
   const utils = trpc.useUtils();
   const scope = { materialId };
@@ -78,6 +80,7 @@ export function DocumentPractice({
   const summary = practice.data?.summary;
   const result = review.data;
   const activityLabel = session?.mode === "test" ? "test" : "quiz";
+  const requestedQuestionCount = session?.mode === "test" ? (session.questionCount ?? 20) : 5;
 
   useEffect(() => {
     if (!session?.autoStart || practice.isPending || autoStartHandled.current) return;
@@ -124,6 +127,11 @@ export function DocumentPractice({
             Back to practice
           </Button>
         )}
+        {session?.mode === "test" && generate.error && view.kind === "home" && onBackToSetup && (
+          <Button type="button" variant="outline" size="sm" onClick={onBackToSetup}>
+            Adjust test
+          </Button>
+        )}
       </div>
 
       {generate.error && (
@@ -133,7 +141,13 @@ export function DocumentPractice({
       )}
 
       {generate.isPending ? (
-        <PracticeSkeleton label="Generating document quiz" />
+        <PracticeSkeleton
+          label={
+            session?.mode === "test"
+              ? `Preparing your ${requestedQuestionCount}-question test`
+              : "Generating document quiz"
+          }
+        />
       ) : view.kind === "home" ? (
         practice.isPending ? (
           <PracticeSkeleton label="Loading document quiz" />
@@ -160,23 +174,39 @@ export function DocumentPractice({
                           ? "Work independently and get your score at the end."
                           : "Test your knowledge and track your progress."
                       }`
-                    : "Generate up to five questions from across your note."}
+                    : session?.mode === "test"
+                      ? `Prepare ${requestedQuestionCount} questions from across your note. The timer starts after preparation.`
+                      : "Generate up to five questions from across your note."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   ref={launchButton}
                   type="button"
-                  onClick={() => (savedQuiz ? start(savedQuiz) : generate.mutate(scope))}
+                  onClick={() =>
+                    savedQuiz?.questions.length === requestedQuestionCount
+                      ? start(savedQuiz)
+                      : generate.mutate({ ...scope, questionCount: requestedQuestionCount })
+                  }
                 >
                   <Play weight="fill" aria-hidden="true" />
-                  {savedQuiz ? `Start ${activityLabel}` : `Generate & start ${activityLabel}`}
+                  {savedQuiz?.questions.length === requestedQuestionCount
+                    ? `Start ${activityLabel}`
+                    : session?.mode === "test"
+                      ? `Prepare & start ${activityLabel}`
+                      : `Generate & start ${activityLabel}`}
                 </Button>
                 {savedQuiz && (
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => generate.mutate({ ...scope, regenerate: true })}
+                    onClick={() =>
+                      generate.mutate({
+                        ...scope,
+                        regenerate: true,
+                        questionCount: requestedQuestionCount,
+                      })
+                    }
                   >
                     <ArrowsClockwise aria-hidden="true" />
                     New questions

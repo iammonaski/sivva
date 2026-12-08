@@ -40,7 +40,7 @@ export type QuizSessionOptions = {
   timed: boolean;
   autoStart?: boolean;
   timeLimitMinutes?: number | null;
-  questionCount?: 5 | 10 | 15 | 20;
+  questionCount?: 5 | 10 | 15 | 20 | 40;
 };
 
 /** Render the multiple-choice quiz form and submit controls. */

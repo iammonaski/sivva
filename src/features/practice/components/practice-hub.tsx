@@ -161,7 +161,7 @@ function PracticeWorkspace({
   const [quizMode, setQuizMode] = useState<QuizMode>("quiz");
   const [testStarted, setTestStarted] = useState(false);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | null>(30);
-  const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20>(20);
+  const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20 | 40>(20);
   const [topicId, setTopicId] = useState(initialTopic ?? "");
 
   const material = trpc.material.getById.useQuery({ id: materialId });
@@ -308,6 +308,9 @@ function PracticeWorkspace({
                   materialId={materialId}
                   onSource={onSource}
                   session={session}
+                  onBackToSetup={() => {
+                    setTestStarted(false);
+                  }}
                 />
               ) : topics.isPending && topicId ? (
                 <PracticeSkeleton label="Loading topic practice" />
@@ -454,9 +457,9 @@ function TestSetupPanel({
   onBack,
 }: {
   timeLimitMinutes: number | null;
-  questionCount: 5 | 10 | 15 | 20;
+  questionCount: 5 | 10 | 15 | 20 | 40;
   onTimeLimitChange: (minutes: number | null) => void;
-  onQuestionCountChange: (count: 5 | 10 | 15 | 20) => void;
+  onQuestionCountChange: (count: 5 | 10 | 15 | 20 | 40) => void;
   onStart: () => void;
   onBack: () => void;
 }) {
@@ -479,8 +482,8 @@ function TestSetupPanel({
           Set up your test
         </h1>
         <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-          Choose what to cover, then answer on your own. You’ll review your score and explanations
-          after you submit.
+          Answer questions from the whole note, then review your score and explanations after you
+          submit.
         </p>
       </div>
 
@@ -520,7 +523,7 @@ function TestSetupPanel({
               id="test-question-count"
               value={questionCount}
               onChange={(event) =>
-                onQuestionCountChange(Number(event.target.value) as 5 | 10 | 15 | 20)
+                onQuestionCountChange(Number(event.target.value) as 5 | 10 | 15 | 20 | 40)
               }
               className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -528,6 +531,7 @@ function TestSetupPanel({
               <option value={10}>10 questions</option>
               <option value={15}>15 questions</option>
               <option value={20}>20 questions</option>
+              <option value={40}>40 questions</option>
             </select>
           </div>
         </div>

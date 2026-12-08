@@ -1,11 +1,12 @@
 import { z } from "zod";
 
-export const MAX_QUIZ_QUESTIONS = 20;
+export const MAX_QUIZ_QUESTIONS = 40;
 export const quizQuestionCountSchema = z.union([
   z.literal(5),
   z.literal(10),
   z.literal(15),
   z.literal(20),
+  z.literal(40),
 ]);
 export const quizChoiceSchema = z.number().int().min(0).max(3);
 
@@ -19,7 +20,7 @@ const generatedQuestionSchema = z.object({
 });
 
 export const generatedQuizSchema = z.object({
-  questions: z.array(generatedQuestionSchema).max(MAX_QUIZ_QUESTIONS),
+  questions: z.array(generatedQuestionSchema).max(20),
 });
 
 export const topicQuizInput = z.strictObject({ materialId: z.uuid(), topicId: z.uuid() });

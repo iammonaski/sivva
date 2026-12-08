@@ -1,0 +1,1 @@
+ALTER TABLE "topic_quizzes" ADD COLUMN "source_document_id" text;

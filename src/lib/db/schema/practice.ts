@@ -13,6 +13,7 @@ export const topicQuizzes = pgTable(
       .$defaultFn(() => crypto.randomUUID()),
     materialId: text("material_id").references(() => materials.id, { onDelete: "cascade" }),
     topicId: text("topic_id").references(() => topics.id, { onDelete: "cascade" }),
+    sourceDocumentId: text("source_document_id"),
     questions: jsonb("questions").$type<QuizQuestion[]>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

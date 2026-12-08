@@ -3,7 +3,8 @@ import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { retrieveDocumentSources } from "@/features/tutor/services/retrieval-service";
 import { generateDocumentQuiz } from "@/lib/ai/gemini-practice";
 import { db } from "@/lib/db";
-import { quizAttempts, topicQuizzes, topics } from "@/lib/db/schema";
+import { documents, quizAttempts, topicQuizzes, topics } from "@/lib/db/schema";
+import type { QuizQuestion } from "../schemas/topic-quiz";
 import {
   practiceInsufficientSource,
   practiceNotFound,
@@ -20,20 +21,30 @@ const insufficient = () =>
     "There wasn’t enough information in this document to generate a quiz.",
   );
 
-function latestDocumentQuiz(materialId: string) {
+function documentQuizzes(materialId: string, sourceDocumentId: string) {
   return db
     .select()
     .from(topicQuizzes)
-    .where(and(eq(topicQuizzes.materialId, materialId), isNull(topicQuizzes.topicId)))
-    .orderBy(desc(topicQuizzes.createdAt), desc(topicQuizzes.id))
-    .limit(1);
+    .where(
+      and(
+        eq(topicQuizzes.materialId, materialId),
+        isNull(topicQuizzes.topicId),
+        eq(topicQuizzes.sourceDocumentId, sourceDocumentId),
+      ),
+    )
+    .orderBy(desc(topicQuizzes.createdAt), desc(topicQuizzes.id));
 }
 
 /** Load the latest whole-document quiz, recent attempts, and overall quiz progress for a material. */
 export async function getDocumentPractice(input: MaterialScope) {
   await requireReadyMaterial(input);
-  const [[quiz], attempts, allAttempts] = await Promise.all([
-    latestDocumentQuiz(input.materialId),
+  const [[document], attempts, allAttempts] = await Promise.all([
+    db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.materialId, input.materialId))
+      .orderBy(desc(documents.createdAt))
+      .limit(1),
     db
       .select({
         id: quizAttempts.id,
@@ -59,6 +70,8 @@ export async function getDocumentPractice(input: MaterialScope) {
       ),
   ]);
 
+  const [quiz] = document ? await documentQuizzes(input.materialId, document.id) : [];
+
   const totalAttempts = allAttempts.length;
   const bestPercent =
     totalAttempts > 0
@@ -72,30 +85,64 @@ export async function getDocumentPractice(input: MaterialScope) {
   };
 }
 
-/** Return the latest whole-document quiz or generate a fresh one from sampled excerpts. */
+/** Return a matching whole-document question pack or prepare one from sampled excerpts. */
 export async function createDocumentQuiz(
   input: MaterialScope & { regenerate: boolean; questionCount: number },
 ) {
   const material = await requireReadyMaterial(input);
-  const [prior] = await latestDocumentQuiz(input.materialId);
-  if (prior && !input.regenerate && prior.questions.length === input.questionCount)
-    return publicQuiz(prior);
+  const [document] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(eq(documents.materialId, input.materialId))
+    .orderBy(desc(documents.createdAt))
+    .limit(1);
+  if (!document) throw insufficient();
+  const savedQuizzes = await documentQuizzes(input.materialId, document.id);
+  const matchingQuiz = savedQuizzes.find(
+    ({ questions }) => questions.length === input.questionCount,
+  );
+  if (matchingQuiz && !input.regenerate) return publicQuiz(matchingQuiz);
 
   const sources = await retrieveDocumentSources(input);
   if (!sources.length) throw insufficient();
 
-  const questions = await generateDocumentQuiz({
-    title: material.title,
-    sources,
-    previousPrompts: prior?.questions.map(({ prompt }) => prompt) ?? [],
-    questionCount: input.questionCount,
-  });
-  if (!questions.length) throw insufficient();
+  const questions: QuizQuestion[] = [];
+  const previousPrompts = savedQuizzes.flatMap(({ questions }) =>
+    questions.map(({ prompt }) => prompt),
+  );
+  while (questions.length < input.questionCount) {
+    const batchSize = Math.min(20, input.questionCount - questions.length);
+    const batch = await generateDocumentQuiz({
+      title: material.title,
+      sources,
+      previousPrompts,
+      questionCount: batchSize,
+    });
+    if (!batch.length) break;
+    questions.push(...batch.slice(0, batchSize));
+    previousPrompts.push(...batch.map(({ prompt }) => prompt));
+  }
+  if (questions.length !== input.questionCount)
+    throw practiceInsufficientSource(
+      `Only ${questions.length} grounded questions could be prepared. Choose a shorter test and try again.`,
+    );
 
   await requireReadyMaterial(input);
+  const [currentDocument] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(eq(documents.materialId, input.materialId))
+    .orderBy(desc(documents.createdAt))
+    .limit(1);
+  if (currentDocument?.id !== document.id) throw insufficient();
   const [quiz] = await db
     .insert(topicQuizzes)
-    .values({ materialId: input.materialId, topicId: null, questions })
+    .values({
+      materialId: input.materialId,
+      topicId: null,
+      sourceDocumentId: document.id,
+      questions,
+    })
     .returning();
   return publicQuiz(quiz);
 }
