@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ListChecks } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowsClockwise, ListChecks, Play } from "@phosphor-icons/react";
 import { skipToken } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/shared/error-state";
+import { QueryErrorState } from "@/components/shared/query-error-state";
 import type { SourceReference } from "@/features/materials/client/study-location";
 import { trpc } from "@/lib/trpc/client";
 import {
   AttemptHistory,
   PracticeSkeleton,
   QuizForm,
+  QuizHistoryPanel,
   QuizReview,
   type QuizData,
+  type QuizSessionOptions,
 } from "./quiz-parts";
 
 type View =
@@ -22,13 +26,19 @@ type View =
 export function TopicPractice({
   materialId,
   topicId,
+  topicTitle,
   onSource,
   defaultOpen = false,
+  session,
+  controls,
 }: {
   materialId: string;
   topicId: string;
+  topicTitle?: string;
   onSource: (source: SourceReference) => void;
   defaultOpen?: boolean;
+  session?: QuizSessionOptions;
+  controls?: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -36,8 +46,11 @@ export function TopicPractice({
     <PracticePanel
       materialId={materialId}
       topicId={topicId}
+      topicTitle={topicTitle}
       onSource={onSource}
       canClose={!defaultOpen}
+      session={session}
+      controls={controls}
       onClose={() => {
         setOpen(false);
         requestAnimationFrame(() => trigger.current?.focus());
@@ -54,14 +67,20 @@ export function TopicPractice({
 function PracticePanel({
   materialId,
   topicId,
+  topicTitle,
   onSource,
   canClose = true,
+  session,
+  controls,
   onClose,
 }: {
   materialId: string;
   topicId: string;
+  topicTitle?: string;
   onSource: (source: SourceReference) => void;
   canClose?: boolean;
+  session?: QuizSessionOptions;
+  controls?: ReactNode;
   onClose: () => void;
 }) {
   const utils = trpc.useUtils();
@@ -69,9 +88,21 @@ function PracticePanel({
   const [view, setView] = useState<View>({ kind: "home" });
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const launchButton = useRef<HTMLButtonElement>(null);
+  const autoStartHandled = useRef(false);
+
+  function exit() {
+    generate.reset();
+    submit.reset();
+    setView({ kind: "home" });
+  }
+
+  const hasSessionOptions = Boolean(session);
   useEffect(() => {
-    if (canClose || view.kind !== "home") heading.current?.focus();
-  }, [canClose, view.kind]);
+    if (!hasSessionOptions && (view.kind === "quiz" || (view.kind === "home" && canClose))) {
+      heading.current?.focus();
+    }
+  }, [canClose, hasSessionOptions, view.kind]);
 
   const practice = trpc.practice.topic.useQuery(scope);
   const review = trpc.practice.attempt.useQuery(
@@ -99,26 +130,42 @@ function PracticePanel({
   const history = practice.data?.attempts ?? [];
   const savedQuiz = practice.data?.quiz;
   const result = review.data;
+  const activityLabel = session?.mode === "test" ? "test" : "quiz";
+
+  useEffect(() => {
+    if (!session?.autoStart || practice.isPending || autoStartHandled.current) return;
+    autoStartHandled.current = true;
+    if (practice.error) return;
+    if (savedQuiz) start(savedQuiz);
+    else generate.mutate(scope);
+  }, [
+    generate,
+    practice.error,
+    practice.isPending,
+    savedQuiz,
+    session?.autoStart,
+    topicId,
+    materialId,
+  ]);
 
   function submitAnswers(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (view.kind !== "quiz" || busy) return;
-    const choices = view.quiz.questions.map((_, index) => answers[index]);
-    if (choices.some((choice) => choice === undefined)) return;
+    const choices = view.quiz.questions.map((_, index) => answers[index] ?? null);
     submit.mutate({ ...scope, quizId: view.quiz.id, attemptId: view.attemptId, answers: choices });
   }
 
   return (
     <section
       aria-labelledby="topic-practice-heading"
-      className="space-y-5 border-y border-border py-5 sm:py-6"
+      className={session ? "space-y-5" : "space-y-5 border-y border-border py-5 sm:py-6"}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={session ? "contents" : "flex flex-wrap items-center justify-between gap-2"}>
         <h3
           id="topic-practice-heading"
           ref={heading}
           tabIndex={-1}
-          className="text-lg font-medium tracking-tight"
+          className={session ? "sr-only" : "text-lg font-medium tracking-tight"}
         >
           {view.kind === "quiz"
             ? "Topic quiz"
@@ -126,17 +173,16 @@ function PracticePanel({
               ? "Quiz review"
               : "Practice this topic"}
         </h3>
-        {(view.kind !== "home" || canClose) && (
+        {(canClose ||
+          (view.kind !== "home" && (!session || (view.kind === "review" && !result)))) && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             disabled={busy}
             onClick={() => {
-              generate.reset();
-              submit.reset();
               if (view.kind === "home") onClose();
-              else setView({ kind: "home" });
+              else exit();
             }}
           >
             <ArrowLeft aria-hidden="true" />
@@ -172,6 +218,58 @@ function PracticePanel({
             fetchStatus={practice.fetchStatus}
             retryLabel="Retry practice"
           />
+        ) : session ? (
+          <div className="space-y-7">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5 lg:min-h-[102px]">
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-2xl font-medium tracking-tight wrap-anywhere sm:text-[32px] sm:leading-10">
+                  {topicTitle ?? "Topic practice"}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {savedQuiz
+                    ? `${savedQuiz.questions.length} ${savedQuiz.questions.length === 1 ? "question" : "questions"} ready · ${
+                        session.mode === "test"
+                          ? "Work independently and get your score at the end."
+                          : "Test your knowledge and track your progress."
+                      }`
+                    : "Generate up to five questions on this topic."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  ref={launchButton}
+                  type="button"
+                  onClick={() => (savedQuiz ? start(savedQuiz) : generate.mutate(scope))}
+                >
+                  <Play weight="fill" aria-hidden="true" />
+                  {savedQuiz ? `Start ${activityLabel}` : `Generate & start ${activityLabel}`}
+                </Button>
+                {savedQuiz && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => generate.mutate({ ...scope, regenerate: true })}
+                  >
+                    <ArrowsClockwise aria-hidden="true" />
+                    New questions
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {controls}
+
+            <QuizHistoryPanel
+              attempts={history}
+              totalAttempts={history.length}
+              bestPercent={
+                history.length > 0
+                  ? Math.max(...history.map((a) => Math.round((a.score / a.total) * 100)))
+                  : null
+              }
+              onReview={(attemptId) => setView({ kind: "review", attemptId })}
+            />
+          </div>
         ) : (
           <div className="space-y-5">
             <p className="text-sm leading-6 text-muted-foreground">
@@ -179,6 +277,7 @@ function PracticePanel({
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
+                ref={launchButton}
                 type="button"
                 onClick={() => (savedQuiz ? start(savedQuiz) : generate.mutate(scope))}
               >
@@ -202,6 +301,12 @@ function PracticePanel({
         )
       ) : view.kind === "quiz" ? (
         <QuizForm
+          key={view.attemptId}
+          materialId={materialId}
+          quizId={view.quiz.id}
+          onExit={exit}
+          returnFocusRef={session ? launchButton : heading}
+          session={session}
           questions={view.quiz.questions}
           answers={answers}
           busy={busy}
@@ -215,6 +320,8 @@ function PracticePanel({
         />
       ) : result ? (
         <QuizReview
+          onExit={exit}
+          returnFocusRef={session ? launchButton : heading}
           result={result}
           busy={busy}
           onSource={onSource}
@@ -226,7 +333,10 @@ function PracticePanel({
               questions: result.questions.map(({ prompt, choices }) => ({ prompt, choices })),
             });
           }}
-          onRegenerate={() => generate.mutate({ ...scope, regenerate: true })}
+          onRegenerate={() => {
+            exit();
+            generate.mutate({ ...scope, regenerate: true });
+          }}
         />
       ) : review.error ? (
         <div className="space-y-2">

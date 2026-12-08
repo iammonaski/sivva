@@ -63,7 +63,7 @@ export async function recordQuizAttempt({
 }: {
   quiz: Quiz;
   attemptId: string;
-  answers: number[];
+  answers: (number | null)[];
 }) {
   if (answers.length !== quiz.questions.length)
     throw new PracticeError("INVALID_ANSWERS", "Answer every question before submitting.");

@@ -29,7 +29,7 @@ export const quizAttempts = pgTable(
     quizId: text("quiz_id")
       .notNull()
       .references(() => topicQuizzes.id, { onDelete: "cascade" }),
-    answers: jsonb("answers").$type<number[]>().notNull(),
+    answers: jsonb("answers").$type<(number | null)[]>().notNull(),
     score: integer("score").notNull(),
     total: integer("total").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

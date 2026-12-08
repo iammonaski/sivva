@@ -7,8 +7,10 @@ import {
   updateFlashcardsInput,
 } from "@/features/practice/schemas/flashcards";
 import {
+  checkQuizAnswerInput,
   documentQuizAttemptInput,
   documentQuizInput,
+  generateDocumentQuizInput,
   quizAttemptInput,
   submitDocumentQuizInput,
   submitQuizInput,
@@ -30,6 +32,7 @@ import {
   getPracticeNote,
   listPracticeNotes,
 } from "@/features/practice/services/practice-note-service";
+import { checkQuizAnswer } from "@/features/practice/services/quiz-answer-service";
 import {
   createTopicQuiz,
   getQuizAttempt,
@@ -56,6 +59,11 @@ function mapError(error: unknown): never {
 }
 
 export const practiceRouter = createTRPCRouter({
+  checkAnswer: protectedProcedure
+    .input(checkQuizAnswerInput)
+    .mutation(({ input, ctx }) =>
+      checkQuizAnswer({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
   listNotes: protectedProcedure
     .input(
       z.strictObject({
@@ -93,7 +101,7 @@ export const practiceRouter = createTRPCRouter({
       getDocumentPractice({ ...input, userId: ctx.user.id }).catch(mapError),
     ),
   generateDocumentQuiz: protectedProcedure
-    .input(documentQuizInput.extend({ regenerate: z.boolean().default(false) }))
+    .input(generateDocumentQuizInput)
     .mutation(({ input, ctx }) =>
       createDocumentQuiz({ ...input, userId: ctx.user.id }).catch(mapError),
     ),

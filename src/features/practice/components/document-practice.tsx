@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowLeft } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowsClockwise, Play } from "@phosphor-icons/react";
 import { skipToken } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import type { SourceReference } from "@/features/materials/client/study-location";
@@ -10,8 +10,10 @@ import {
   AttemptHistory,
   PracticeSkeleton,
   QuizForm,
+  QuizHistoryPanel,
   QuizReview,
   type QuizData,
+  type QuizSessionOptions,
 } from "./quiz-parts";
 
 type QuizView =
@@ -23,14 +25,27 @@ type QuizView =
 export function DocumentPractice({
   materialId,
   onSource,
+  session,
+  controls,
 }: {
   materialId: string;
   onSource: (source: SourceReference) => void;
+  session?: QuizSessionOptions;
+  controls?: ReactNode;
 }) {
   const utils = trpc.useUtils();
   const scope = { materialId };
   const [view, setView] = useState<QuizView>({ kind: "home" });
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const heading = useRef<HTMLHeadingElement>(null);
+  const launchButton = useRef<HTMLButtonElement>(null);
+  const autoStartHandled = useRef(false);
+
+  function exit() {
+    generate.reset();
+    submit.reset();
+    setView({ kind: "home" });
+  }
 
   const practice = trpc.practice.document.useQuery(scope);
   const review = trpc.practice.documentAttempt.useQuery(
@@ -62,12 +77,28 @@ export function DocumentPractice({
   const history = practice.data?.attempts ?? [];
   const summary = practice.data?.summary;
   const result = review.data;
+  const activityLabel = session?.mode === "test" ? "test" : "quiz";
+
+  useEffect(() => {
+    if (!session?.autoStart || practice.isPending || autoStartHandled.current) return;
+    autoStartHandled.current = true;
+    if (practice.error) return;
+    if (savedQuiz?.questions.length === (session.questionCount ?? 5)) start(savedQuiz);
+    else generate.mutate({ ...scope, questionCount: session.questionCount ?? 5 });
+  }, [
+    generate,
+    practice.error,
+    practice.isPending,
+    savedQuiz,
+    scope,
+    session?.autoStart,
+    session?.questionCount,
+  ]);
 
   function submitAnswers(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (view.kind !== "quiz" || busy) return;
-    const choices = view.quiz.questions.map((_, index) => answers[index]);
-    if (choices.some((choice) => choice === undefined)) return;
+    const choices = view.quiz.questions.map((_, index) => answers[index] ?? null);
     submit.mutate({
       materialId,
       quizId: view.quiz.id,
@@ -78,22 +109,17 @@ export function DocumentPractice({
 
   return (
     <section aria-labelledby="document-quiz-heading" className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="document-quiz-heading" className="text-lg font-medium tracking-tight">
+      <div className={session ? "contents" : "flex flex-wrap items-center justify-between gap-2"}>
+        <h2
+          id="document-quiz-heading"
+          ref={heading}
+          tabIndex={-1}
+          className={session ? "sr-only" : "text-lg font-medium tracking-tight"}
+        >
           {view.kind === "review" ? "Document quiz review" : "Document quiz"}
         </h2>
-        {view.kind !== "home" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              generate.reset();
-              submit.reset();
-              setView({ kind: "home" });
-            }}
-          >
+        {view.kind !== "home" && (!session || (view.kind === "review" && !result)) && (
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={exit}>
             <ArrowLeft aria-hidden="true" />
             Back to practice
           </Button>
@@ -120,10 +146,58 @@ export function DocumentPractice({
               Try again
             </Button>
           </div>
+        ) : session ? (
+          <div className="space-y-7">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5 lg:min-h-[102px]">
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-2xl font-medium tracking-tight sm:text-[32px] sm:leading-10">
+                  Entire note
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {savedQuiz
+                    ? `${savedQuiz.questions.length} ${savedQuiz.questions.length === 1 ? "question" : "questions"} ready · ${
+                        session.mode === "test"
+                          ? "Work independently and get your score at the end."
+                          : "Test your knowledge and track your progress."
+                      }`
+                    : "Generate up to five questions from across your note."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  ref={launchButton}
+                  type="button"
+                  onClick={() => (savedQuiz ? start(savedQuiz) : generate.mutate(scope))}
+                >
+                  <Play weight="fill" aria-hidden="true" />
+                  {savedQuiz ? `Start ${activityLabel}` : `Generate & start ${activityLabel}`}
+                </Button>
+                {savedQuiz && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => generate.mutate({ ...scope, regenerate: true })}
+                  >
+                    <ArrowsClockwise aria-hidden="true" />
+                    New questions
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {controls}
+
+            <QuizHistoryPanel
+              attempts={history}
+              totalAttempts={summary?.totalAttempts ?? history.length}
+              bestPercent={summary?.bestPercent ?? null}
+              onReview={(attemptId) => setView({ kind: "review", attemptId })}
+            />
+          </div>
         ) : (
           <div className="space-y-5">
             <p className="text-sm leading-6 text-muted-foreground">
-              Answer up to five questions drawn from across your notes, then review explanations and
+              Answer up to five questions from across your notes, then review explanations and
               source references.
             </p>
             {summary && summary.totalAttempts > 0 && (
@@ -135,6 +209,7 @@ export function DocumentPractice({
             )}
             <div className="flex flex-wrap gap-2">
               <Button
+                ref={launchButton}
                 type="button"
                 onClick={() => (savedQuiz ? start(savedQuiz) : generate.mutate(scope))}
               >
@@ -158,6 +233,12 @@ export function DocumentPractice({
         )
       ) : view.kind === "quiz" ? (
         <QuizForm
+          key={view.attemptId}
+          materialId={materialId}
+          quizId={view.quiz.id}
+          onExit={exit}
+          returnFocusRef={session ? launchButton : heading}
+          session={session}
           questions={view.quiz.questions}
           answers={answers}
           busy={busy}
@@ -171,6 +252,8 @@ export function DocumentPractice({
         />
       ) : result ? (
         <QuizReview
+          onExit={exit}
+          returnFocusRef={session ? launchButton : heading}
           result={result}
           busy={busy}
           onSource={onSource}
@@ -182,7 +265,10 @@ export function DocumentPractice({
               questions: result.questions.map(({ prompt, choices }) => ({ prompt, choices })),
             });
           }}
-          onRegenerate={() => generate.mutate({ ...scope, regenerate: true })}
+          onRegenerate={() => {
+            exit();
+            generate.mutate({ ...scope, regenerate: true });
+          }}
         />
       ) : review.error ? (
         <div className="space-y-2">

@@ -105,7 +105,7 @@ export async function getQuizAttempt(input: TopicScope & { attemptId: string }) 
 }
 
 export async function submitTopicQuiz(
-  input: TopicScope & { quizId: string; attemptId: string; answers: number[] },
+  input: TopicScope & { quizId: string; attemptId: string; answers: (number | null)[] },
 ) {
   await requireTopic(input);
   const [quiz] = await db

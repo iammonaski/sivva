@@ -959,6 +959,32 @@ describe("topic practice tRPC", () => {
     await expect(api.generate(input)).resolves.toEqual(quiz);
     expect(genai.models.generateContent).toHaveBeenCalledTimes(1);
 
+    const answer = { materialId, quizId: quiz.id, questionIndex: 0, choice: 1 };
+    await expect(api.checkAnswer(answer)).resolves.toEqual({
+      correct: false,
+      correctChoice: 0,
+      explanation: question.explanation,
+      source: expect.objectContaining({ pageNumber: 1, quote: question.sourceQuote }),
+    });
+    await expect(api.checkAnswer({ ...answer, choice: 0 })).resolves.toMatchObject({
+      correct: true,
+    });
+    await expect(api.checkAnswer({ ...answer, questionIndex: 1 })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(api.checkAnswer({ ...answer, choice: 4 })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await expect(caller(null).checkAnswer(answer)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller(other).checkAnswer(answer)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const { materialId: otherMaterialId } = await readyTutorMaterial();
+    await expect(api.checkAnswer({ ...answer, materialId: otherMaterialId })).rejects.toMatchObject(
+      {
+        code: "NOT_FOUND",
+      },
+    );
+    await expect(api.topic(input)).resolves.toEqual({ quiz, attempts: [] });
+
     const submission = { ...input, quizId: quiz.id, attemptId: crypto.randomUUID(), answers: [1] };
     await expect(api.submit({ ...submission, answers: [0, 1] })).rejects.toMatchObject({
       code: "BAD_REQUEST",
@@ -1054,6 +1080,13 @@ describe("document practice and flashcards tRPC", () => {
     expect(quiz.questions).toEqual([{ prompt: question.prompt, choices: question.choices }]);
     await expect(api.generateDocumentQuiz({ materialId })).resolves.toEqual(quiz);
     expect(genai.models.generateContent).toHaveBeenCalledTimes(1);
+
+    const answer = { materialId, quizId: quiz.id, questionIndex: 0, choice: 0 };
+    await expect(api.checkAnswer(answer)).resolves.toMatchObject({ correct: true });
+    await expect(api.document({ materialId })).resolves.toMatchObject({
+      attempts: [],
+      summary: { totalAttempts: 0, bestPercent: null },
+    });
 
     const attemptId = crypto.randomUUID();
     await expect(

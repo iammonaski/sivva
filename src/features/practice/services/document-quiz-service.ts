@@ -73,10 +73,13 @@ export async function getDocumentPractice(input: MaterialScope) {
 }
 
 /** Return the latest whole-document quiz or generate a fresh one from sampled excerpts. */
-export async function createDocumentQuiz(input: MaterialScope & { regenerate: boolean }) {
+export async function createDocumentQuiz(
+  input: MaterialScope & { regenerate: boolean; questionCount: number },
+) {
   const material = await requireReadyMaterial(input);
   const [prior] = await latestDocumentQuiz(input.materialId);
-  if (prior && !input.regenerate) return publicQuiz(prior);
+  if (prior && !input.regenerate && prior.questions.length === input.questionCount)
+    return publicQuiz(prior);
 
   const sources = await retrieveDocumentSources(input);
   if (!sources.length) throw insufficient();
@@ -85,6 +88,7 @@ export async function createDocumentQuiz(input: MaterialScope & { regenerate: bo
     title: material.title,
     sources,
     previousPrompts: prior?.questions.map(({ prompt }) => prompt) ?? [],
+    questionCount: input.questionCount,
   });
   if (!questions.length) throw insufficient();
 
@@ -116,7 +120,7 @@ export async function getDocumentQuizAttempt(input: MaterialScope & { attemptId:
 
 /** Grade and persist a whole-document quiz submission. */
 export async function submitDocumentQuiz(
-  input: MaterialScope & { quizId: string; attemptId: string; answers: number[] },
+  input: MaterialScope & { quizId: string; attemptId: string; answers: (number | null)[] },
 ) {
   await requireReadyMaterial(input);
   const [quiz] = await db
