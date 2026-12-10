@@ -319,21 +319,22 @@ export function FlashcardDeck({
       )}
 
       {mode === "study" && isHub && (
-        <div className="space-y-7">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5 lg:min-h-[102px]">
-            <div className="min-w-0 space-y-1">
+        <div className="space-y-6 sm:space-y-7">
+          <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between lg:min-h-[102px]">
+            <div className="min-w-0 space-y-1.5">
               <h2 className="text-2xl font-medium tracking-tight sm:text-[32px] sm:leading-10">
                 Flashcard deck
               </h2>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm leading-6 text-muted-foreground">
                 {allCards.length} {allCards.length === 1 ? "card" : "cards"} · Recall each answer
                 before flipping, then repeat missed cards.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 ref={studyToggle}
                 disabled={busy || !allCards.length}
+                className="w-full sm:w-auto"
                 onClick={() => {
                   resetStudy(allCards);
                   setSessionOpen(true);
@@ -342,29 +343,31 @@ export function FlashcardDeck({
                 <Play weight="fill" aria-hidden="true" />
                 Start flashcards
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setMode("edit")}
-              >
-                <PencilSimple aria-hidden="true" />
-                Edit cards
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => generate.mutate({ materialId, regenerate: true })}
-              >
-                <ArrowsClockwise aria-hidden="true" />
-                Regenerate
-              </Button>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setMode("edit")}
+                >
+                  <PencilSimple aria-hidden="true" />
+                  Edit cards
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => generate.mutate({ materialId, regenerate: true })}
+                >
+                  <ArrowsClockwise aria-hidden="true" />
+                  Regenerate
+                </Button>
+              </div>
             </div>
           </div>
 
           {allCards[0] && (
-            <div className="rounded-xl border border-border bg-surface p-6 text-center sm:p-8">
+            <div className="rounded-xl border border-border bg-surface p-5 text-center sm:p-8">
               <span className="block text-xs font-medium text-muted-foreground">
                 Preview · Card 1 of {allCards.length}
               </span>
@@ -374,7 +377,7 @@ export function FlashcardDeck({
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-surface px-4 py-4">
               <span className="block text-xs text-muted-foreground">Cards</span>
               <span className="mt-1 block text-2xl font-medium tracking-tight tabular-nums">
@@ -388,7 +391,7 @@ export function FlashcardDeck({
                 {deck.completedSessions}
               </span>
             </div>
-            <div className="rounded-xl border border-border bg-surface px-4 py-4">
+            <div className="col-span-2 rounded-xl border border-border bg-surface px-4 py-4 sm:col-span-1">
               <span className="block text-xs text-muted-foreground">Last session</span>
               {lastPercent !== null &&
               deck.lastKnownCount !== null &&
@@ -502,15 +505,16 @@ export function FlashcardDeck({
                     {flipped ? currentCard.back : currentCard.front}
                   </span>
                 </button>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <Button
                     type="button"
                     variant="outline"
+                    className="w-full sm:w-auto"
                     onClick={() => setFlipped((prev) => !prev)}
                   >
                     {flipped ? "Show prompt" : "Show answer"}
                   </Button>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:flex">
                     <Button
                       type="button"
                       variant="outline"

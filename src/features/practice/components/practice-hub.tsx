@@ -163,6 +163,7 @@ function PracticeWorkspace({
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | null>(30);
   const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20 | 40>(20);
   const [topicId, setTopicId] = useState(initialTopic ?? "");
+  const mainPanelRef = useRef<HTMLDivElement>(null);
 
   const material = trpc.material.getById.useQuery({ id: materialId });
   const overview = trpc.analysis.getOverview.useQuery({ id: materialId });
@@ -215,54 +216,78 @@ function PracticeWorkspace({
     <div className="flex min-h-0 flex-1 flex-col bg-surface dark:bg-background">
       <header
         aria-label="Practice workspace"
-        className="grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-border bg-surface px-3 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 sm:gap-3 sm:px-5 dark:bg-background"
+        className="flex shrink-0 flex-col gap-2 border-b border-border bg-surface px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 sm:px-5 md:grid md:min-h-14 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-3 md:pt-[max(0.25rem,env(safe-area-inset-top))] md:pb-1 dark:bg-background"
       >
-        <div className="max-w-xs min-w-0">
-          <PracticeNotePicker note={active} onSelect={onSelectNote} />
+        <div className="flex min-w-0 items-center justify-between gap-2 md:contents">
+          <div className="min-w-0 flex-1 md:max-w-xs md:flex-none">
+            <PracticeNotePicker note={active} onSelect={onSelectNote} />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 md:order-3 md:gap-2 md:justify-self-end">
+            {activity === "quiz" && (
+              <Button
+                type="button"
+                size="sm"
+                variant={quizMode === "test" ? "secondary" : "outline"}
+                aria-pressed={quizMode === "test"}
+                onClick={() => {
+                  setQuizMode((prev) => (prev === "test" ? "quiz" : "test"));
+                  setTestStarted(false);
+                }}
+                className="hidden gap-1.5 md:inline-flex"
+              >
+                <ClipboardText aria-hidden="true" />
+                <span className="hidden lg:inline">Test mode</span>
+              </Button>
+            )}
+            <NotificationsPopover />
+            <ThemeToggle className="hidden lg:inline-flex" />
+            <MobileWorkspaceMenu />
+          </div>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Practice activity"
-          className="flex gap-0.5 justify-self-center rounded-lg bg-muted/65 p-0.5"
-        >
-          <Button
-            type="button"
-            role="tab"
-            size="sm"
-            variant="ghost"
-            aria-selected={activity === "quiz"}
-            onClick={() => setActivity("quiz")}
-            className={cn(
-              "min-w-11 gap-1.5 px-2.5",
-              activity === "quiz"
-                ? "bg-surface text-foreground hover:bg-surface"
-                : "text-muted-foreground",
-            )}
+        <div className="flex items-center justify-between gap-2 md:order-2 md:justify-center">
+          <div
+            role="tablist"
+            aria-label="Practice activity"
+            className="grid flex-1 grid-cols-2 gap-0.5 rounded-lg bg-muted/65 p-0.5 md:flex md:flex-none"
           >
-            <ListChecks aria-hidden="true" />
-            <span>Quiz</span>
-          </Button>
-          <Button
-            type="button"
-            role="tab"
-            size="sm"
-            variant="ghost"
-            aria-selected={activity === "flashcards"}
-            onClick={() => setActivity("flashcards")}
-            className={cn(
-              "min-w-11 gap-1.5 px-2.5",
-              activity === "flashcards"
-                ? "bg-surface text-foreground hover:bg-surface"
-                : "text-muted-foreground",
-            )}
-          >
-            <Cards aria-hidden="true" />
-            <span>Flashcards</span>
-          </Button>
-        </div>
+            <Button
+              type="button"
+              role="tab"
+              size="sm"
+              variant="ghost"
+              aria-selected={activity === "quiz"}
+              onClick={() => setActivity("quiz")}
+              className={cn(
+                "min-w-11 gap-1.5 px-2.5",
+                activity === "quiz"
+                  ? "bg-surface text-foreground hover:bg-surface"
+                  : "text-muted-foreground",
+              )}
+            >
+              <ListChecks aria-hidden="true" />
+              <span>Quiz</span>
+            </Button>
+            <Button
+              type="button"
+              role="tab"
+              size="sm"
+              variant="ghost"
+              aria-selected={activity === "flashcards"}
+              onClick={() => setActivity("flashcards")}
+              className={cn(
+                "min-w-11 gap-1.5 px-2.5",
+                activity === "flashcards"
+                  ? "bg-surface text-foreground hover:bg-surface"
+                  : "text-muted-foreground",
+              )}
+            >
+              <Cards aria-hidden="true" />
+              <span>Flashcards</span>
+            </Button>
+          </div>
 
-        <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
           {activity === "quiz" && (
             <Button
               type="button"
@@ -273,25 +298,23 @@ function PracticeWorkspace({
                 setQuizMode((prev) => (prev === "test" ? "quiz" : "test"));
                 setTestStarted(false);
               }}
-              className="gap-1.5"
+              className="shrink-0 gap-1.5 md:hidden"
             >
               <ClipboardText aria-hidden="true" />
-              <span className="hidden sm:inline">Test mode</span>
+              <span>Test mode</span>
             </Button>
           )}
-          <NotificationsPopover />
-          <ThemeToggle className="hidden lg:inline-flex" />
-          <MobileWorkspaceMenu />
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div
+          ref={mainPanelRef}
           role="tabpanel"
           aria-label={activity === "quiz" ? "Quiz practice" : "Flashcards practice"}
           className="min-w-0 flex-1 overflow-y-auto bg-surface dark:bg-background"
         >
-          <div className="mx-auto w-full max-w-4xl px-5 pt-5 pb-8 sm:px-8">
+          <div className="mx-auto w-full max-w-4xl px-4 pt-5 pb-8 sm:px-8 sm:pt-6">
             {activity === "quiz" ? (
               quizMode === "test" && !testStarted ? (
                 <TestSetupPanel
@@ -344,7 +367,7 @@ function PracticeWorkspace({
           aria-label="Current note details"
           className="w-full shrink-0 border-t border-border bg-background lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l xl:w-88 dark:bg-surface"
         >
-          <div className="space-y-6 p-5">
+          <div className="space-y-5 p-4 sm:space-y-6 sm:p-5">
             <section className="space-y-3 border-b border-border pb-5">
               <div className="flex items-start gap-2.5">
                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-accent">
@@ -418,6 +441,10 @@ function PracticeWorkspace({
                           onClick={() => {
                             setActivity("quiz");
                             setTopicId(topic.id);
+                            if (window.innerWidth < 1024) {
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }
+                            mainPanelRef.current?.scrollTo({ top: 0, behavior: "smooth" });
                           }}
                           className={cn(
                             "w-full cursor-pointer rounded-md px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -552,7 +579,7 @@ function TestSetupPanel({
 
 const VISIBLE_TOPIC_LIMIT = 5;
 const scopePillClass =
-  "cursor-pointer rounded-full border px-2.5 py-1 text-xs transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] hover:-translate-y-px active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:px-3.5 md:py-1.5 md:text-sm";
+  "min-h-9 cursor-pointer rounded-full border px-3 py-1.5 text-xs transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] hover:-translate-y-px active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm md:min-h-8 md:px-3.5";
 
 function ScopeSelector({
   topics,
@@ -718,13 +745,18 @@ export function PracticeHubSkeleton() {
       aria-label="Loading practice workspace"
       className="flex min-h-0 flex-1 flex-col bg-surface dark:bg-background"
     >
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-4 sm:px-6">
-        <Skeleton className="h-9 w-52" />
-        <Skeleton className="h-8 w-44 rounded-lg" />
-        <Skeleton className="h-8 w-28" />
+      <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:px-5 md:min-h-14 md:flex-row md:items-center md:justify-between md:py-1">
+        <div className="flex items-center justify-between gap-2 md:contents">
+          <Skeleton className="h-11 flex-1 md:h-9 md:w-52 md:flex-none" />
+          <Skeleton className="h-11 w-24 md:order-3 md:h-8 md:w-28" />
+        </div>
+        <div className="flex items-center gap-2 md:order-2">
+          <Skeleton className="h-11 flex-1 rounded-lg md:h-8 md:w-44 md:flex-none" />
+          <Skeleton className="h-11 w-28 md:hidden" />
+        </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="mx-auto w-full max-w-3xl flex-1 space-y-5 px-5 py-8 sm:px-8">
+        <div className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 py-6 sm:px-8 sm:py-8">
           <Skeleton className="h-10 w-56" />
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-44 w-full" />
