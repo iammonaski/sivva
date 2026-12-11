@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useSyncExternalStore } from "react";
+import { Suspense, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -32,6 +32,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  elementCenter,
+  isThemeName,
+  useThemeTransition,
+  type RevealOrigin,
+} from "@/hooks/use-theme-transition";
 import { signOut, useSession } from "@/lib/auth/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +79,9 @@ export function WorkspaceMenu({
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
+  const changeTheme = useThemeTransition();
+  const revealOrigin = useRef<RevealOrigin | null>(null);
   const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
@@ -273,7 +281,11 @@ export function WorkspaceMenu({
           <DropdownMenuRadioGroup
             aria-label="Appearance"
             value={mounted ? theme : undefined}
-            onValueChange={setTheme}
+            onValueChange={(value) => {
+              if (!isThemeName(value)) return;
+              changeTheme(value, revealOrigin.current ?? undefined);
+              revealOrigin.current = null;
+            }}
             className="flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-muted/60 p-0.5"
           >
             {THEMES.map(({ value, label, icon: Icon }) => (
@@ -285,6 +297,12 @@ export function WorkspaceMenu({
                 title={label}
                 disabled={!mounted || !theme}
                 onSelect={(event) => event.preventDefault()}
+                onPointerDown={(event) => {
+                  revealOrigin.current = elementCenter(event.currentTarget);
+                }}
+                onFocus={(event) => {
+                  revealOrigin.current = elementCenter(event.currentTarget);
+                }}
                 className={cn(
                   "min-h-0 touch-manipulation justify-center p-0 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[state=checked]:bg-surface data-[state=checked]:text-foreground md:min-h-0 md:py-0 [&>span]:hidden",
                   mobile ? "size-9" : "size-7",
