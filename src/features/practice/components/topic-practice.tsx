@@ -219,13 +219,13 @@ function PracticePanel({
             retryLabel="Retry practice"
           />
         ) : session ? (
-          <div className="space-y-7">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5 lg:min-h-[102px]">
-              <div className="min-w-0 space-y-1">
+          <div className="space-y-6 sm:space-y-7">
+            <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between lg:min-h-[102px]">
+              <div className="min-w-0 space-y-1.5">
                 <h2 className="text-2xl font-medium tracking-tight wrap-anywhere sm:text-[32px] sm:leading-10">
                   {topicTitle ?? "Topic practice"}
                 </h2>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm leading-6 text-muted-foreground">
                   {savedQuiz
                     ? `${savedQuiz.questions.length} ${savedQuiz.questions.length === 1 ? "question" : "questions"} ready · ${
                         session.mode === "test"
@@ -235,10 +235,11 @@ function PracticePanel({
                     : "Generate up to five questions on this topic."}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   ref={launchButton}
                   type="button"
+                  className="w-full sm:w-auto"
                   onClick={() => (savedQuiz ? start(savedQuiz) : generate.mutate(scope))}
                 >
                   <Play weight="fill" aria-hidden="true" />
@@ -248,6 +249,7 @@ function PracticePanel({
                   <Button
                     type="button"
                     variant="outline"
+                    className="w-full sm:w-auto"
                     onClick={() => generate.mutate({ ...scope, regenerate: true })}
                   >
                     <ArrowsClockwise aria-hidden="true" />
@@ -267,6 +269,7 @@ function PracticePanel({
                   ? Math.max(...history.map((a) => Math.round((a.score / a.total) * 100)))
                   : null
               }
+              allAttemptsHref={`/practice/attempts?from=${encodeURIComponent(materialId)}`}
               onReview={(attemptId) => setView({ kind: "review", attemptId })}
             />
           </div>

@@ -22,6 +22,7 @@ import {
   getDocumentQuizAttempt,
   submitDocumentQuiz,
 } from "@/features/practice/services/document-quiz-service";
+import { listQuizAttempts } from "@/features/practice/services/attempts-service";
 import {
   completeFlashcardSession,
   createFlashcards,
@@ -114,6 +115,20 @@ export const practiceRouter = createTRPCRouter({
     .input(documentQuizAttemptInput)
     .query(({ input, ctx }) =>
       getDocumentQuizAttempt({ ...input, userId: ctx.user.id }).catch(mapError),
+    ),
+  attempts: protectedProcedure
+    .input(
+      z.strictObject({
+        materialId: z.uuid().optional(),
+        cursor: z.int().nonnegative().nullish(),
+      }),
+    )
+    .query(({ input, ctx }) =>
+      listQuizAttempts({
+        userId: ctx.user.id,
+        materialId: input.materialId,
+        cursor: input.cursor,
+      }),
     ),
 
   flashcards: protectedProcedure

@@ -161,13 +161,13 @@ export function DocumentPractice({
             </Button>
           </div>
         ) : session ? (
-          <div className="space-y-7">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5 lg:min-h-[102px]">
-              <div className="min-w-0 space-y-1">
+          <div className="space-y-6 sm:space-y-7">
+            <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between lg:min-h-[102px]">
+              <div className="min-w-0 space-y-1.5">
                 <h2 className="text-2xl font-medium tracking-tight sm:text-[32px] sm:leading-10">
                   Entire note
                 </h2>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm leading-6 text-muted-foreground">
                   {savedQuiz
                     ? `${savedQuiz.questions.length} ${savedQuiz.questions.length === 1 ? "question" : "questions"} ready · ${
                         session.mode === "test"
@@ -179,10 +179,11 @@ export function DocumentPractice({
                       : "Generate up to five questions from across your note."}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   ref={launchButton}
                   type="button"
+                  className="w-full sm:w-auto"
                   onClick={() =>
                     savedQuiz?.questions.length === requestedQuestionCount
                       ? start(savedQuiz)
@@ -200,6 +201,7 @@ export function DocumentPractice({
                   <Button
                     type="button"
                     variant="outline"
+                    className="w-full sm:w-auto"
                     onClick={() =>
                       generate.mutate({
                         ...scope,
@@ -221,6 +223,7 @@ export function DocumentPractice({
               attempts={history}
               totalAttempts={summary?.totalAttempts ?? history.length}
               bestPercent={summary?.bestPercent ?? null}
+              allAttemptsHref={`/practice/attempts?from=${encodeURIComponent(materialId)}`}
               onReview={(attemptId) => setView({ kind: "review", attemptId })}
             />
           </div>

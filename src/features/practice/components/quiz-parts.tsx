@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
@@ -465,8 +466,8 @@ export function QuizReview({
   result: QuizAttemptDetail;
   busy: boolean;
   onSource: (source: SourceReference) => void;
-  onRetry: () => void;
-  onRegenerate: () => void;
+  onRetry?: () => void;
+  onRegenerate?: () => void;
 }) {
   return (
     <PracticeSession
@@ -542,16 +543,20 @@ export function QuizReview({
             },
           )}
         </ol>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
           <Button type="button" variant="ghost" disabled={busy} onClick={onExit}>
             Back to practice
           </Button>
-          <Button type="button" disabled={busy} onClick={onRetry}>
-            Retry quiz
-          </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={onRegenerate}>
-            Generate a new quiz
-          </Button>
+          {onRetry && (
+            <Button type="button" disabled={busy} onClick={onRetry}>
+              Retry quiz
+            </Button>
+          )}
+          {onRegenerate && (
+            <Button type="button" variant="outline" disabled={busy} onClick={onRegenerate}>
+              Generate a new quiz
+            </Button>
+          )}
         </div>
       </div>
     </PracticeSession>
@@ -600,18 +605,49 @@ export function AttemptHistory({
   );
 }
 
+/** Score pill badge with color-coded status indicator. */
+export function AttemptScoreBadge({ percent }: { percent: number }) {
+  const isStrong = percent >= 80;
+  const isMid = percent >= 50 && percent < 80;
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-14 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums",
+        isStrong
+          ? "bg-accent text-accent-foreground"
+          : isMid
+            ? "bg-warning/15 text-warning"
+            : "bg-destructive/10 text-destructive",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full",
+          isStrong ? "bg-primary" : isMid ? "bg-warning" : "bg-destructive",
+        )}
+      />
+      {percent}%
+    </span>
+  );
+}
+
 /** Hub progress card and recent attempts table for the main practice canvas. */
 export function QuizHistoryPanel({
   attempts,
   totalAttempts,
   bestPercent,
+  allAttemptsHref = "/practice/attempts",
   onReview,
 }: {
   attempts: QuizAttemptSummary[];
   totalAttempts: number;
   bestPercent: number | null;
+  allAttemptsHref?: string;
   onReview: (attemptId: string) => void;
 }) {
+  const mobileAttempts = attempts.slice(0, 5);
+  const desktopAttempts = attempts.slice(0, 8);
   const totalQuestions = attempts.reduce((sum, attempt) => sum + attempt.total, 0);
   const totalCorrect = attempts.reduce((sum, attempt) => sum + attempt.score, 0);
   const latestPercent = attempts[0]
@@ -635,15 +671,15 @@ export function QuizHistoryPanel({
     <div className="space-y-6">
       <section
         aria-label="Practice progress"
-        className="rounded-xl border border-border bg-surface p-5 sm:p-7"
+        className="@container rounded-xl border border-border bg-surface p-4 sm:p-6"
       >
-        <div className="mb-6 flex items-center gap-2.5">
+        <div className="mb-4 flex items-center gap-2.5 sm:mb-6">
           <ChartBar className="size-5 text-primary" aria-hidden="true" />
           <h3 className="text-base font-medium sm:text-lg">Your practice progress</h3>
         </div>
 
-        <div className="grid items-center gap-6 sm:grid-cols-[auto_repeat(3,minmax(0,1fr))_minmax(0,1.35fr)]">
-          <div className="flex flex-col items-center justify-center sm:pr-2">
+        <div className="grid items-center gap-5 @xl:grid-cols-[auto_repeat(3,minmax(0,1fr))_minmax(0,1.35fr)] @xl:gap-6">
+          <div className="flex flex-col items-center justify-center @xl:pr-2">
             <div className="relative flex h-24 w-36 items-end justify-center sm:h-28 sm:w-40">
               <svg
                 viewBox="0 0 120 68"
@@ -677,39 +713,41 @@ export function QuizHistoryPanel({
             </div>
           </div>
 
-          <div className="space-y-1.5 sm:border-l sm:border-border/70 sm:pl-5">
-            <CheckCircle
-              className="size-5 text-primary sm:size-6"
-              weight="fill"
-              aria-hidden="true"
-            />
-            <span className="block pt-0.5 text-2xl font-medium tracking-tight tabular-nums">
-              {totalQuestions}
-            </span>
-            <span className="block text-xs leading-4 text-muted-foreground">
-              Questions answered
-            </span>
+          <div className="grid grid-cols-3 divide-x divide-border/70 border-y border-border/70 py-4 text-center @xl:contents @xl:text-left">
+            <div className="flex flex-col items-center space-y-1 px-2 @xl:items-start @xl:space-y-1.5 @xl:border-l @xl:border-border/70 @xl:px-0 @xl:pl-5">
+              <CheckCircle
+                className="size-5 text-primary sm:size-6"
+                weight="fill"
+                aria-hidden="true"
+              />
+              <span className="block pt-0.5 text-xl font-medium tracking-tight tabular-nums sm:text-2xl">
+                {totalQuestions}
+              </span>
+              <span className="block text-xs leading-4 text-muted-foreground">
+                Questions answered
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center space-y-1 px-2 @xl:items-start @xl:space-y-1.5 @xl:border-l @xl:border-border/70 @xl:px-0 @xl:pl-5">
+              <Target className="size-5 text-primary sm:size-6" aria-hidden="true" />
+              <span className="block pt-0.5 text-xl font-medium tracking-tight tabular-nums sm:text-2xl">
+                {totalCorrect}
+              </span>
+              <span className="block text-xs leading-4 text-muted-foreground">Correct answers</span>
+            </div>
+
+            <div className="flex flex-col items-center space-y-1 px-2 @xl:items-start @xl:space-y-1.5 @xl:border-l @xl:border-border/70 @xl:px-0 @xl:pl-5">
+              <ChartBar className="size-5 text-primary sm:size-6" aria-hidden="true" />
+              <span className="block pt-0.5 text-xl font-medium tracking-tight tabular-nums sm:text-2xl">
+                {totalAttempts}
+              </span>
+              <span className="block text-xs leading-4 text-muted-foreground">
+                {totalAttempts === 1 ? "Attempt" : "Attempts"}
+              </span>
+            </div>
           </div>
 
-          <div className="space-y-1.5 sm:border-l sm:border-border/70 sm:pl-5">
-            <Target className="size-5 text-primary sm:size-6" aria-hidden="true" />
-            <span className="block pt-0.5 text-2xl font-medium tracking-tight tabular-nums">
-              {totalCorrect}
-            </span>
-            <span className="block text-xs leading-4 text-muted-foreground">Correct answers</span>
-          </div>
-
-          <div className="space-y-1.5 sm:border-l sm:border-border/70 sm:pl-5">
-            <ChartBar className="size-5 text-primary sm:size-6" aria-hidden="true" />
-            <span className="block pt-0.5 text-2xl font-medium tracking-tight tabular-nums">
-              {totalAttempts}
-            </span>
-            <span className="block text-xs leading-4 text-muted-foreground">
-              {totalAttempts === 1 ? "Attempt" : "Attempts"}
-            </span>
-          </div>
-
-          <div className="flex flex-col items-center justify-center rounded-xl bg-accent/70 px-5 py-5 text-center">
+          <div className="flex flex-col items-center justify-center rounded-xl bg-accent/70 px-4 py-4 text-center sm:px-5 sm:py-5">
             <Trophy className="size-7 text-primary sm:size-8" weight="fill" aria-hidden="true" />
             <p className="mt-2.5 text-sm font-medium text-accent-foreground">{callout.title}</p>
             <p className="mt-1 text-xs leading-4 text-accent-foreground/80">{callout.body}</p>
@@ -723,112 +761,157 @@ export function QuizHistoryPanel({
             <ClockCounterClockwise className="size-4 text-primary" aria-hidden="true" />
             <h3 className="text-sm font-medium">Recent attempts</h3>
           </div>
-          {attempts.length > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              Showing {attempts.length} {attempts.length === 1 ? "attempt" : "attempts"}
-            </span>
-          )}
+          <Link
+            href={allAttemptsHref}
+            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            All past attempts
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
         </div>
 
         {attempts.length > 0 ? (
           <div className="overflow-hidden rounded-xl border border-border bg-surface">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="h-10 px-4 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Result
-                  </TableHead>
-                  <TableHead className="h-10 px-4 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Date
-                  </TableHead>
-                  <TableHead className="h-10 px-4 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Score breakdown
-                  </TableHead>
-                  <TableHead className="h-10 px-4 text-right text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {attempts.map((attempt) => {
-                  const percent = Math.round((attempt.score / attempt.total) * 100);
-                  const isStrong = percent >= 80;
-                  const isMid = percent >= 50 && percent < 80;
-                  return (
-                    <TableRow
-                      key={attempt.id}
-                      className="border-b border-border/70 transition-colors last:border-b-0 hover:bg-muted/35"
-                    >
-                      <TableCell className="px-4 py-3.5">
-                        <span
-                          className={cn(
-                            "inline-flex min-w-14 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums",
-                            isStrong
-                              ? "bg-accent text-accent-foreground"
-                              : isMid
-                                ? "bg-warning/15 text-warning"
-                                : "bg-destructive/10 text-destructive",
-                          )}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "size-1.5 rounded-full",
-                              isStrong ? "bg-primary" : isMid ? "bg-warning" : "bg-destructive",
-                            )}
-                          />
-                          {percent}%
+            <ul className="divide-y divide-border sm:hidden">
+              {mobileAttempts.map((attempt) => {
+                const percent = Math.round((attempt.score / attempt.total) * 100);
+                return (
+                  <li key={attempt.id} className="space-y-2.5 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <AttemptScoreBadge percent={percent} />
+                        <span className="text-sm text-foreground tabular-nums">
+                          {attempt.score} / {attempt.total}{" "}
+                          <span className="text-muted-foreground">correct</span>
                         </span>
-                      </TableCell>
-                      <TableCell className="px-4 py-3.5 text-sm">
-                        <span className="text-foreground">
-                          {attempt.createdAt.toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
-                        </span>
-                        <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
-                          {attempt.createdAt.toLocaleTimeString(undefined, {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </TableCell>
-                      <TableCell className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-muted sm:block">
-                            <div
-                              className={cn(
-                                "h-full rounded-full",
-                                isStrong ? "bg-primary" : isMid ? "bg-warning" : "bg-destructive",
-                              )}
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
-                          <span className="text-sm text-foreground tabular-nums">
-                            {attempt.score} / {attempt.total}{" "}
-                            <span className="text-muted-foreground">correct</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 rounded-full px-3.5"
+                        onClick={() => onReview(attempt.id)}
+                      >
+                        Review
+                        <ArrowRight aria-hidden="true" />
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {attempt.createdAt.toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}{" "}
+                      ·{" "}
+                      {attempt.createdAt.toLocaleTimeString(undefined, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="hidden sm:block">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                    <TableHead className="h-10 px-4 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                      Result
+                    </TableHead>
+                    <TableHead className="h-10 px-4 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                      Date
+                    </TableHead>
+                    <TableHead className="h-10 px-4 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                      Score breakdown
+                    </TableHead>
+                    <TableHead className="h-10 px-4 text-right text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {desktopAttempts.map((attempt) => {
+                    const percent = Math.round((attempt.score / attempt.total) * 100);
+                    const isStrong = percent >= 80;
+                    const isMid = percent >= 50 && percent < 80;
+                    return (
+                      <TableRow
+                        key={attempt.id}
+                        className="border-b border-border/70 transition-colors last:border-b-0 hover:bg-muted/35"
+                      >
+                        <TableCell className="px-4 py-3.5">
+                          <AttemptScoreBadge percent={percent} />
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5 text-sm">
+                          <span className="text-foreground">
+                            {attempt.createdAt.toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}
                           </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="px-4 py-3.5 text-right">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="rounded-full px-3.5 hover:border-primary/40 hover:bg-accent/50 hover:text-accent-foreground"
-                          onClick={() => onReview(attempt.id)}
-                        >
-                          Review
-                          <ArrowRight aria-hidden="true" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                          <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
+                            {attempt.createdAt.toLocaleTimeString(undefined, {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-muted sm:block">
+                              <div
+                                className={cn(
+                                  "h-full rounded-full",
+                                  isStrong ? "bg-primary" : isMid ? "bg-warning" : "bg-destructive",
+                                )}
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                            <span className="text-sm text-foreground tabular-nums">
+                              {attempt.score} / {attempt.total}{" "}
+                              <span className="text-muted-foreground">correct</span>
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5 text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="rounded-full px-3.5 hover:border-primary/40 hover:bg-accent/50 hover:text-accent-foreground"
+                            onClick={() => onReview(attempt.id)}
+                          >
+                            Review
+                            <ArrowRight aria-hidden="true" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-3">
+              <span className="text-xs text-muted-foreground tabular-nums sm:hidden">
+                Showing {mobileAttempts.length}{" "}
+                {mobileAttempts.length === 1 ? "attempt" : "attempts"}
+              </span>
+              <span className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
+                Showing {desktopAttempts.length}{" "}
+                {desktopAttempts.length === 1 ? "attempt" : "attempts"}
+              </span>
+              <Link
+                href={allAttemptsHref}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              >
+                View all past attempts
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="rounded-xl border border-border bg-surface px-4 py-5 text-sm text-muted-foreground">
