@@ -8,13 +8,14 @@ import type { SourceReference } from "@/features/materials/client/study-location
 import { trpc } from "@/lib/trpc/client";
 import {
   AttemptHistory,
+  PracticeGeneratingLoader,
   PracticeSkeleton,
   QuizForm,
   QuizHistoryPanel,
-  QuizReview,
   type QuizData,
   type QuizSessionOptions,
 } from "./quiz-parts";
+import { QuizReview } from "./session-review";
 
 type QuizView =
   | { kind: "home" }
@@ -141,12 +142,14 @@ export function DocumentPractice({
       )}
 
       {generate.isPending ? (
-        <PracticeSkeleton
-          label={
+        <PracticeGeneratingLoader
+          title={
             session?.mode === "test"
               ? `Preparing your ${requestedQuestionCount}-question test`
-              : "Generating document quiz"
+              : "Crafting your quiz"
           }
+          description="Selecting key concepts, writing questions, and linking source references from your note."
+          label={session?.mode === "test" ? "Building test" : "Generating questions"}
         />
       ) : view.kind === "home" ? (
         practice.isPending ? (

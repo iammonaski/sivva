@@ -10,13 +10,14 @@ import type { SourceReference } from "@/features/materials/client/study-location
 import { trpc } from "@/lib/trpc/client";
 import {
   AttemptHistory,
+  PracticeGeneratingLoader,
   PracticeSkeleton,
   QuizForm,
   QuizHistoryPanel,
-  QuizReview,
   type QuizData,
   type QuizSessionOptions,
 } from "./quiz-parts";
+import { QuizReview } from "./session-review";
 
 type View =
   | { kind: "home" }
@@ -205,7 +206,15 @@ function PracticePanel({
         />
       )}
       {generate.isPending ? (
-        <PracticeSkeleton label="Generating topic quiz" />
+        <PracticeGeneratingLoader
+          title="Crafting your topic quiz"
+          description={
+            topicTitle
+              ? `Pulling focused questions and explanations for ${topicTitle}.`
+              : "Pulling focused questions and explanations from your notes."
+          }
+          label="Generating questions"
+        />
       ) : view.kind === "home" ? (
         practice.isLoading ? (
           <PracticeSkeleton label="Loading topic practice" />

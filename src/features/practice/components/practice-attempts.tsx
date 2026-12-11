@@ -22,7 +22,8 @@ import {
 } from "@/features/materials/client/study-location";
 import { trpc } from "@/lib/trpc/client";
 import { cn } from "@/lib/utils";
-import { AttemptScoreBadge, PracticeSkeleton, QuizReview } from "./quiz-parts";
+import { AttemptScoreBadge, PracticeSkeleton } from "./quiz-parts";
+import { QuizReview } from "./session-review";
 
 type SelectedAttempt = {
   id: string;

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_FLASHCARDS, type FlashcardItem } from "@/features/practice/schemas/flashcards";
 import { trpc } from "@/lib/trpc/client";
-import { PracticeSkeleton } from "./quiz-parts";
+import { PracticeGeneratingLoader, PracticeSkeleton } from "./quiz-parts";
 import { PracticeSession } from "./practice-session";
 
 type Mode = "study" | "edit";
@@ -171,7 +171,14 @@ export function FlashcardDeck({
     );
   }
 
-  if (generate.isPending) return <PracticeSkeleton label="Generating flashcards" />;
+  if (generate.isPending)
+    return (
+      <PracticeGeneratingLoader
+        title="Creating your flashcards"
+        description="Turning key concepts and definitions from your note into study cards."
+        label="Generating cards"
+      />
+    );
 
   if (!deck || (!sessionOpen && allCards.length === 0)) {
     return (
@@ -424,10 +431,71 @@ export function FlashcardDeck({
             confirmOnExit={!sessionDone || completeSession.isError}
             initialFocusRef={card}
             returnFocusRef={studyToggle}
+            headerMeta={
+              !sessionDone && studyQueue.length > 0 ? (
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                  {cardIndex + 1} / {studyQueue.length}
+                </span>
+              ) : null
+            }
+            topProgress={
+              !sessionDone && studyQueue.length > 0 ? (
+                <div className="h-1 w-full bg-muted" aria-hidden="true">
+                  <div
+                    className="h-full bg-primary transition-[width] duration-200 ease-[var(--ease-out)]"
+                    style={{
+                      width: `${Math.round(((cardIndex + 1) / studyQueue.length) * 100)}%`,
+                    }}
+                  />
+                </div>
+              ) : null
+            }
+            footer={
+              !sessionDone && currentCard ? (
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={flipped ? "shrink-0" : "w-full sm:w-auto"}
+                    onClick={() => setFlipped((prev) => !prev)}
+                  >
+                    <Repeat className="sm:hidden" aria-hidden="true" />
+                    <span className={flipped ? "hidden sm:inline" : ""}>
+                      {flipped ? "Show prompt" : "Show answer"}
+                    </span>
+                  </Button>
+                  {flipped && (
+                    <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        className="flex-1 sm:flex-none"
+                        onClick={() => handleMark(false)}
+                      >
+                        Review again
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        className="flex-1 sm:flex-none"
+                        onClick={() => handleMark(true)}
+                      >
+                        <Check aria-hidden="true" />
+                        Got it
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null
+            }
           >
             {sessionDone ? (
-              <div className="space-y-4 rounded-lg border border-border bg-accent/40 p-5">
-                <h3 ref={summary} tabIndex={-1} className="text-base font-medium">
+              <div className="space-y-4 rounded-xl border border-border bg-accent/40 p-5 sm:p-6">
+                <h3 ref={summary} tabIndex={-1} className="text-lg font-medium">
                   Session complete: {knownIds.length} of {studyQueue.length} known
                 </h3>
                 {completeSession.isPending && (
@@ -435,7 +503,7 @@ export function FlashcardDeck({
                     Saving your session…
                   </p>
                 )}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
                   <Button
                     type="button"
                     variant="ghost"
@@ -484,10 +552,10 @@ export function FlashcardDeck({
             ) : currentCard ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-medium">
+                  <span className="text-xs font-medium tracking-wide text-primary uppercase">
                     Card {cardIndex + 1} of {studyQueue.length}
                   </span>
-                  <span className="rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground">
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
                     {flipped ? "Answer" : "Prompt"}
                   </span>
                 </div>
@@ -496,43 +564,15 @@ export function FlashcardDeck({
                   type="button"
                   onClick={() => setFlipped((prev) => !prev)}
                   aria-pressed={flipped}
-                  className={`flex min-h-64 w-full flex-col items-center justify-center rounded-xl border p-6 text-center transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:min-h-80 ${flipped ? "border-primary/30 bg-accent/65" : "border-border bg-surface"}`}
+                  className={`flex min-h-64 w-full flex-col items-center justify-center rounded-2xl border p-6 text-center transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:min-h-80 ${flipped ? "border-primary/30 bg-accent/65" : "border-border bg-surface"}`}
                 >
                   <span className="mb-2 text-xs font-medium text-muted-foreground">
-                    {flipped ? "Back · Show prompt" : "Front · Reveal answer"}
+                    {flipped ? "Back · Tap to show prompt" : "Front · Tap to reveal answer"}
                   </span>
                   <span className="max-w-prose text-base leading-7 font-medium wrap-anywhere sm:text-lg">
                     {flipped ? currentCard.back : currentCard.front}
                   </span>
                 </button>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full sm:w-auto"
-                    onClick={() => setFlipped((prev) => !prev)}
-                  >
-                    {flipped ? "Show prompt" : "Show answer"}
-                  </Button>
-                  <div className="grid grid-cols-2 gap-2 sm:flex">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={busy || !flipped}
-                      onClick={() => handleMark(false)}
-                    >
-                      Review again
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={busy || !flipped}
-                      onClick={() => handleMark(true)}
-                    >
-                      <Check aria-hidden="true" />
-                      Got it
-                    </Button>
-                  </div>
-                </div>
               </div>
             ) : null}
           </PracticeSession>

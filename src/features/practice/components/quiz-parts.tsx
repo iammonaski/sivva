@@ -5,17 +5,19 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowSquareOut,
   ChartBar,
   Check,
   CheckCircle,
   ClockCounterClockwise,
   Flag,
+  SquaresFour,
   Target,
   Trophy,
   X,
 } from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
+import { Popover } from "radix-ui";
+import { LatticeLoader } from "@/components/shared/lattice-loader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -26,7 +28,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { SourceReference } from "@/features/materials/client/study-location";
 import type { AppRouter } from "@/server/trpc/routers/_app";
 import { trpc } from "@/lib/trpc/client";
 import { cn } from "@/lib/utils";
@@ -88,10 +89,12 @@ export function QuizForm({
   const [feedback, setFeedback] = useState<
     Record<number, inferRouterOutputs<AppRouter>["practice"]["checkAnswer"]>
   >({});
+  const [navigatorOpen, setNavigatorOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const timeExpiredRef = useRef(false);
   const check = trpc.practice.checkAnswer.useMutation();
   const heading = useRef<HTMLHeadingElement>(null);
+  const formId = `${namePrefix}-form`;
 
   function goToQuestion(nextIndex: number) {
     if (nextIndex === index) return;
@@ -174,6 +177,32 @@ export function QuizForm({
         <Button onClick={() => setStarted(true)}>Start {mode === "quiz" ? "quiz" : "test"}</Button>
       </div>
     );
+  const activeTimer =
+    remaining !== null ? (
+      <span
+        role="timer"
+        aria-label="Time remaining"
+        className={cn(
+          "rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium tabular-nums",
+          remaining <= 60 && "border-destructive/40 bg-destructive/10 text-destructive",
+        )}
+      >
+        {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
+      </span>
+    ) : timed ? (
+      <span
+        role="timer"
+        aria-label="Elapsed time"
+        className="rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground tabular-nums"
+      >
+        {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+      </span>
+    ) : null;
+
+  const isFlagged = flags.includes(index);
+  const progressPercent =
+    questions.length > 0 ? Math.round((progress / questions.length) * 100) : 0;
+
   return (
     <PracticeSession
       title={mode === "quiz" ? "Guided quiz" : "Test mode"}
@@ -184,8 +213,98 @@ export function QuizForm({
       busy={busy || check.isPending}
       initialFocusRef={heading}
       returnFocusRef={returnFocusRef}
+      headerMeta={
+        <>
+          {activeTimer}
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            {index + 1} / {questions.length}
+          </span>
+        </>
+      }
+      topProgress={
+        <div
+          role="progressbar"
+          aria-label={`Questions ${progressLabel}`}
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={questions.length}
+          className="h-1 w-full bg-muted"
+        >
+          <div
+            className="h-full bg-primary transition-[width] duration-200 ease-[var(--ease-out)]"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={index === 0 || busy || check.isPending}
+            onClick={() => goToQuestion(index - 1)}
+            className="shrink-0"
+          >
+            <ArrowLeft aria-hidden="true" />
+            <span className="hidden sm:inline">Previous</span>
+          </Button>
+
+          <span className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
+            {progress} of {questions.length} {progressLabel}
+          </span>
+
+          {mode === "quiz" && !checked ? (
+            <Button
+              type="button"
+              disabled={answers[index] === undefined || busy || check.isPending}
+              className="flex-1 sm:min-w-36 sm:flex-none"
+              onClick={() =>
+                check.mutate(
+                  { materialId, quizId, questionIndex: index, choice: answers[index] },
+                  {
+                    onSuccess: (result) =>
+                      setFeedback((previous) => ({ ...previous, [index]: result })),
+                  },
+                )
+              }
+            >
+              {check.isPending ? "Checking…" : "Check answer"}
+            </Button>
+          ) : index < questions.length - 1 ? (
+            <Button
+              type="button"
+              disabled={busy}
+              className="flex-1 sm:min-w-36 sm:flex-none"
+              onClick={() => goToQuestion(index + 1)}
+            >
+              Next question <ArrowRight aria-hidden="true" />
+            </Button>
+          ) : complete ? (
+            <Button
+              type="submit"
+              form={formId}
+              disabled={busy || check.isPending}
+              className="flex-1 sm:min-w-36 sm:flex-none"
+            >
+              {submitting ? "Saving results…" : mode === "test" ? "Submit test" : "See results"}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || firstUnanswered === index}
+              className="flex-1 sm:min-w-36 sm:flex-none"
+              onClick={() => goToQuestion(firstUnanswered)}
+            >
+              {firstUnanswered === index ? "Answer to finish" : "Go to unanswered"}{" "}
+              <ArrowRight aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      }
     >
       <form
+        id={formId}
         ref={formRef}
         onSubmit={(event) => {
           if ((!complete && !timeExpiredRef.current) || busy || check.isPending) {
@@ -194,69 +313,129 @@ export function QuizForm({
           }
           onSubmit(event);
         }}
-        className="space-y-6"
+        className="space-y-5 sm:space-y-6"
         aria-busy={submitting}
       >
-        <div className="space-y-3 rounded-lg border border-border bg-surface px-4 py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-            <span className="font-medium">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium tracking-wide text-primary uppercase">
               Question {index + 1} of {questions.length}
             </span>
-            <span className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span>
-                {progress} {progressLabel}
-              </span>
-              {remaining !== null ? (
-                <span
-                  role="timer"
-                  aria-label="Time remaining"
-                  className="border-l border-border pl-3 tabular-nums"
-                >
-                  {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
-                </span>
-              ) : timed ? (
-                <span
-                  role="timer"
-                  aria-label="Elapsed time"
-                  className="border-l border-border pl-3 tabular-nums"
-                >
-                  {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
-                </span>
-              ) : null}
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label={`Questions ${progressLabel}`}
-            aria-valuenow={progress}
-            aria-valuemin={0}
-            aria-valuemax={questions.length}
-            className="grid auto-cols-fr grid-flow-col gap-1.5"
-          >
-            {questions.map((_, step) => (
+            {checked && (
               <span
-                key={step}
                 className={cn(
-                  "h-1 rounded-full",
-                  (mode === "quiz" ? feedback[step] !== undefined : answers[step] !== undefined)
-                    ? "bg-primary"
-                    : "bg-muted",
+                  "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  checked.correct
+                    ? "bg-accent text-accent-foreground"
+                    : "bg-destructive/10 text-destructive",
                 )}
-              />
-            ))}
+              >
+                {checked.correct ? "Correct" : "Incorrect"}
+              </span>
+            )}
           </div>
+
+          {mode === "test" && (
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={isFlagged ? "secondary" : "ghost"}
+                aria-pressed={isFlagged}
+                onClick={() =>
+                  setFlags((previous) =>
+                    previous.includes(index)
+                      ? previous.filter((item) => item !== index)
+                      : [...previous, index],
+                  )
+                }
+                className="h-8 gap-1.5 px-2.5 text-xs"
+              >
+                <Flag weight={isFlagged ? "fill" : "regular"} aria-hidden="true" />
+                <span>{isFlagged ? "Flagged" : "Flag"}</span>
+              </Button>
+
+              <Popover.Root open={navigatorOpen} onOpenChange={setNavigatorOpen}>
+                <Popover.Trigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label="Jump to question"
+                    className="h-8 gap-1.5 px-2.5 text-xs"
+                  >
+                    <SquaresFour aria-hidden="true" />
+                    <span>
+                      All ({answered}/{questions.length})
+                    </span>
+                  </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    align="end"
+                    sideOffset={6}
+                    collisionPadding={12}
+                    aria-label="Question navigation"
+                    className="z-50 w-72 max-w-[calc(100vw-1.5rem)] space-y-3 rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-sm sm:w-80"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium">Jump to a question</p>
+                      {flags.length > 0 && (
+                        <p className="text-xs text-muted-foreground">{flags.length} flagged</p>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {questions.map((_, number) => {
+                        const isAnswered = answers[number] !== undefined;
+                        const isNumberFlagged = flags.includes(number);
+                        return (
+                          <Button
+                            key={number}
+                            type="button"
+                            size="sm"
+                            variant={
+                              number === index ? "default" : isAnswered ? "accent" : "outline"
+                            }
+                            disabled={busy}
+                            aria-current={number === index ? "step" : undefined}
+                            aria-label={`Question ${number + 1}, ${isAnswered ? "answered" : "unanswered"}${isNumberFlagged ? ", flagged" : ""}`}
+                            onClick={() => {
+                              goToQuestion(number);
+                              setNavigatorOpen(false);
+                            }}
+                            className="relative h-9 px-0 tabular-nums"
+                          >
+                            {number + 1}
+                            {isNumberFlagged && (
+                              <Flag
+                                aria-hidden="true"
+                                weight="fill"
+                                className="absolute top-1 right-1 size-2.5"
+                              />
+                            )}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            </div>
+          )}
         </div>
+
         <h3
           ref={heading}
           tabIndex={-1}
-          className="text-xl leading-8 font-medium wrap-anywhere outline-none sm:text-2xl"
+          className="text-lg leading-7 font-medium tracking-tight wrap-anywhere outline-none sm:text-2xl sm:leading-8"
         >
           {question.prompt}
         </h3>
+
         <fieldset
           key={index}
           disabled={submitting || check.isPending || !!checked}
-          className="min-w-0 space-y-3"
+          className="min-w-0 space-y-2.5 sm:space-y-3"
         >
           <legend className="sr-only">Choose an answer</legend>
           {question.choices.map((choice, option) => {
@@ -267,7 +446,7 @@ export function QuizForm({
               <label
                 key={option}
                 className={cn(
-                  "flex min-h-14 items-start gap-3 rounded-md border bg-surface px-3 py-3 text-sm leading-6 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:px-4 sm:text-base",
+                  "flex min-h-13 items-start gap-3 rounded-xl border bg-surface px-3.5 py-3 text-sm leading-6 transition-[border-color,background-color,transform] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:px-4 sm:py-3.5 sm:text-base",
                   isCorrect
                     ? "border-primary bg-accent/65"
                     : isMissed
@@ -275,7 +454,7 @@ export function QuizForm({
                       : isSelected
                         ? "border-primary bg-accent/50"
                         : "border-border",
-                  !checked && "cursor-pointer hover:border-primary/50",
+                  !checked && "cursor-pointer hover:border-primary/50 active:scale-[0.995]",
                 )}
               >
                 <input
@@ -288,9 +467,9 @@ export function QuizForm({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "grid size-7 shrink-0 place-items-center rounded-sm bg-muted text-xs font-medium text-muted-foreground",
+                    "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium text-muted-foreground",
                     (isCorrect || (isSelected && !checked)) && "bg-primary text-primary-foreground",
-                    isMissed && "bg-destructive/10 text-destructive",
+                    isMissed && "bg-destructive/15 text-destructive",
                   )}
                 >
                   {String.fromCharCode(65 + option)}
@@ -312,44 +491,36 @@ export function QuizForm({
             );
           })}
         </fieldset>
+
         {checked && (
           <div
             role="status"
-            className="space-y-2 rounded-lg border border-border bg-accent/40 p-5 text-sm leading-6"
+            className={cn(
+              "space-y-2.5 rounded-xl border p-4 text-sm leading-6 sm:p-5",
+              checked.correct
+                ? "border-primary/25 bg-accent/45"
+                : "border-destructive/25 bg-destructive/5",
+            )}
           >
             <p className="font-medium">
               {checked.correct
-                ? "Correct"
-                : `Not quite. Correct answer: ${question.choices[checked.correctChoice]}`}
+                ? "Correct!"
+                : `Not quite — correct answer: ${question.choices[checked.correctChoice]}`}
             </p>
-            <p>{checked.explanation}</p>
-            <blockquote className="border-l-2 border-primary/30 pl-3 text-muted-foreground">
-              {checked.source.quote}
-            </blockquote>
-            <p className="text-xs text-muted-foreground">
-              {checked.source.pageNumber
-                ? `Page ${checked.source.pageNumber}`
-                : (checked.source.sectionHeading ?? "From your notes")}
-            </p>
+            <p className="text-foreground/90">{checked.explanation}</p>
+            {(checked.source.pageNumber || checked.source.sectionHeading) && (
+              <span
+                title={checked.source.quote}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted-foreground"
+              >
+                {checked.source.pageNumber
+                  ? `Source · Page ${checked.source.pageNumber}`
+                  : `Source · ${checked.source.sectionHeading}`}
+              </span>
+            )}
           </div>
         )}
-        {mode === "test" && (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-pressed={flags.includes(index)}
-            onClick={() =>
-              setFlags((previous) =>
-                previous.includes(index)
-                  ? previous.filter((item) => item !== index)
-                  : [...previous, index],
-              )
-            }
-          >
-            <Flag weight={flags.includes(index) ? "fill" : "regular"} aria-hidden="true" />
-            {flags.includes(index) ? "Remove flag" : "Flag for review"}
-          </Button>
-        )}
+
         {check.error && (
           <p role="alert" className="text-sm text-destructive">
             {check.error.message}
@@ -360,205 +531,7 @@ export function QuizForm({
             {error}
           </p>
         )}
-        {mode === "test" && (
-          <nav
-            aria-label="Question navigation"
-            className="space-y-3 rounded-lg border border-border bg-surface p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">Jump to a question</p>
-              {flags.length > 0 && (
-                <p className="text-xs text-muted-foreground">{flags.length} flagged</p>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {questions.map((_, number) => {
-                const isAnswered = answers[number] !== undefined;
-                const isFlagged = flags.includes(number);
-                return (
-                  <Button
-                    key={number}
-                    type="button"
-                    size="icon"
-                    variant={number === index ? "default" : isAnswered ? "accent" : "outline"}
-                    disabled={busy}
-                    aria-current={number === index ? "step" : undefined}
-                    aria-label={`Question ${number + 1}, ${isAnswered ? "answered" : "unanswered"}${isFlagged ? ", flagged" : ""}`}
-                    onClick={() => goToQuestion(number)}
-                    className="relative"
-                  >
-                    {number + 1}
-                    {isFlagged && (
-                      <Flag
-                        aria-hidden="true"
-                        weight="fill"
-                        className="absolute top-0.5 right-0.5 size-3"
-                      />
-                    )}
-                  </Button>
-                );
-              })}
-            </div>
-          </nav>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={index === 0 || busy || check.isPending}
-            onClick={() => goToQuestion(index - 1)}
-          >
-            <ArrowLeft aria-hidden="true" /> Previous
-          </Button>
-          {mode === "quiz" && !checked ? (
-            <Button
-              type="button"
-              disabled={answers[index] === undefined || busy || check.isPending}
-              onClick={() =>
-                check.mutate(
-                  { materialId, quizId, questionIndex: index, choice: answers[index] },
-                  {
-                    onSuccess: (result) =>
-                      setFeedback((previous) => ({ ...previous, [index]: result })),
-                  },
-                )
-              }
-            >
-              {check.isPending ? "Checking…" : "Check answer"}
-            </Button>
-          ) : index < questions.length - 1 ? (
-            <Button type="button" disabled={busy} onClick={() => goToQuestion(index + 1)}>
-              Next question <ArrowRight aria-hidden="true" />
-            </Button>
-          ) : complete ? (
-            <Button type="submit" disabled={busy || check.isPending}>
-              {submitting ? "Saving results…" : mode === "test" ? "Submit test" : "See results"}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || firstUnanswered === index}
-              onClick={() => goToQuestion(firstUnanswered)}
-            >
-              {firstUnanswered === index ? "Answer to finish" : "Go to unanswered"}{" "}
-              <ArrowRight aria-hidden="true" />
-            </Button>
-          )}
-        </div>
       </form>
-    </PracticeSession>
-  );
-}
-
-/** Render the graded quiz review with answer explanations and source citations. */
-export function QuizReview({
-  onExit,
-  returnFocusRef,
-  result,
-  busy,
-  onSource,
-  onRetry,
-  onRegenerate,
-}: {
-  onExit: () => void;
-  returnFocusRef: RefObject<HTMLElement | null>;
-  result: QuizAttemptDetail;
-  busy: boolean;
-  onSource: (source: SourceReference) => void;
-  onRetry?: () => void;
-  onRegenerate?: () => void;
-}) {
-  return (
-    <PracticeSession
-      title="Session complete"
-      description="Review your answers and return to the notes behind them."
-      onExit={onExit}
-      busy={busy}
-      confirmOnExit={false}
-      returnFocusRef={returnFocusRef}
-    >
-      <div className="space-y-4">
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-accent px-5 py-4 text-accent-foreground sm:px-6"
-        >
-          <div>
-            <h3 className="text-lg font-medium">Your score</h3>
-            <p className="mt-1 text-sm">
-              {result.score} of {result.total} correct
-            </p>
-          </div>
-          <span className="text-3xl font-medium tracking-tight tabular-nums">
-            {Math.round((result.score / result.total) * 100)}%
-          </span>
-        </div>
-        <ol className="divide-y divide-border border-y border-border">
-          {result.questions.map(
-            ({ prompt, choices, selectedChoice, correctChoice, explanation, source }, index) => {
-              const correct = selectedChoice === correctChoice;
-              const page = source.pageNumber ?? undefined;
-              const heading = source.sectionHeading ?? undefined;
-              return (
-                <li key={index} className="space-y-2 py-4 text-sm leading-6 wrap-anywhere">
-                  <h4 className="font-medium">
-                    {index + 1}. {prompt}
-                  </h4>
-                  <p className="text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {correct ? "Correct" : selectedChoice === null ? "Not answered" : "Incorrect"}
-                      :
-                    </span>{" "}
-                    {selectedChoice === null ? "—" : choices[selectedChoice]}
-                  </p>
-                  {!correct && (
-                    <p className="text-muted-foreground">
-                      <span className="font-medium text-foreground">Correct answer:</span>{" "}
-                      {choices[correctChoice]}
-                    </p>
-                  )}
-                  <p>{explanation}</p>
-                  <blockquote className="border-l-2 border-border pl-3 text-muted-foreground">
-                    {source.quote}
-                  </blockquote>
-                  {(page || heading) && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        onExit();
-                        onSource({ page, heading });
-                      }}
-                      className="h-auto min-h-11 max-w-full justify-start py-2 text-left whitespace-normal md:min-h-8"
-                    >
-                      <ArrowSquareOut aria-hidden="true" />
-                      <span className="min-w-0 wrap-anywhere">
-                        {page ? `View page ${page}` : `View ${heading}`}
-                      </span>
-                    </Button>
-                  )}
-                </li>
-              );
-            },
-          )}
-        </ol>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
-          <Button type="button" variant="ghost" disabled={busy} onClick={onExit}>
-            Back to practice
-          </Button>
-          {onRetry && (
-            <Button type="button" disabled={busy} onClick={onRetry}>
-              Retry quiz
-            </Button>
-          )}
-          {onRegenerate && (
-            <Button type="button" variant="outline" disabled={busy} onClick={onRegenerate}>
-              Generate a new quiz
-            </Button>
-          )}
-        </div>
-      </div>
     </PracticeSession>
   );
 }
@@ -930,6 +903,54 @@ export function PracticeSkeleton({ label }: { label: string }) {
       <Skeleton className="h-5 w-2/3" />
       <Skeleton className="h-11 w-full" />
       <Skeleton className="h-11 w-full" />
+    </div>
+  );
+}
+
+/** Positive, animated loader shown while AI generates quizzes, tests, or flashcards. */
+export function PracticeGeneratingLoader({
+  title,
+  description,
+  label,
+}: {
+  title: string;
+  description: string;
+  label: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={title}
+      className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface px-5 py-10 text-center sm:px-8 sm:py-12"
+    >
+      <div className="mb-5 grid size-14 place-items-center rounded-2xl bg-accent/70 text-primary">
+        <LatticeLoader
+          status="working"
+          pattern="orbit"
+          grid={3}
+          cellSize={6}
+          gap={2.5}
+          color="currentColor"
+          label=""
+          showTimer={false}
+        />
+      </div>
+      <h3 className="text-lg font-medium tracking-tight text-foreground sm:text-xl">{title}</h3>
+      <p className="mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
+      <div className="mt-5 inline-flex items-center rounded-full border border-border bg-muted/40 px-3.5 py-1.5 text-xs text-muted-foreground">
+        <LatticeLoader
+          status="working"
+          pattern="dots"
+          grid={3}
+          cellSize={3.5}
+          gap={1.5}
+          fontSize={12}
+          color="var(--primary)"
+          label={label}
+          showTimer
+        />
+      </div>
     </div>
   );
 }
