@@ -172,6 +172,7 @@ function PracticeWorkspace({
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | null>(30);
   const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20 | 40>(20);
   const [topicId, setTopicId] = useState(initialTopic ?? "");
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const mainPanelRef = useRef<HTMLDivElement>(null);
 
   const material = trpc.material.getById.useQuery({ id: materialId });
@@ -415,107 +416,146 @@ function PracticeWorkspace({
           aria-label="Current note details"
           className="w-full shrink-0 border-t border-border bg-background lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l xl:w-88 dark:bg-surface"
         >
-          <div className="space-y-5 p-4 sm:space-y-6 sm:p-5">
-            <section className="space-y-3 border-b border-border pb-5">
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-accent">
-                  <NoteFileIcon fileType={material.data?.fileType} />
-                </span>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <h2 className="text-sm leading-5 font-medium wrap-anywhere">{active.title}</h2>
-                  <p className="truncate text-xs text-muted-foreground" title={active.fileName}>
-                    {active.fileName}
-                    {material.data?.fileSize
-                      ? ` · ${(material.data.fileSize / (1024 * 1024)).toFixed(2)} MB`
-                      : ""}
-                  </p>
-                </div>
-              </div>
-              <Button asChild variant="outline" size="sm" className="w-full justify-between">
-                <Link href={noteHref}>
-                  <span className="flex items-center gap-2">
-                    <BookOpen aria-hidden="true" />
-                    Open in workspace
-                  </span>
-                  <ArrowSquareOut aria-hidden="true" />
-                </Link>
-              </Button>
-            </section>
-
-            <section className="space-y-2">
-              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls="note-details-panel"
+            onClick={() => setDetailsOpen((previous) => !previous)}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-foreground">Note details</span>
+              <span className="block truncate text-xs text-muted-foreground">
                 Overview
-              </h3>
-              {overview.isPending ? (
-                <div role="status" aria-label="Loading note overview" className="space-y-2">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-5/6" />
-                  <Skeleton className="h-4 w-2/3" />
-                </div>
-              ) : overview.data?.overview ? (
-                <p className="text-sm leading-6 text-muted-foreground">{overview.data.overview}</p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No overview available for this note.
-                </p>
+                {topics.data?.length ? ` · ${topics.data.length} topics` : ""}
+              </span>
+            </span>
+            <CaretDown
+              className={cn(
+                "size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+                detailsOpen && "rotate-180",
               )}
-            </section>
+              aria-hidden="true"
+            />
+          </button>
 
-            <section className="space-y-2.5 border-t border-border pt-5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Topics
-                </h3>
-                {topics.data && topics.data.length > 0 && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {topics.data.length}
-                  </span>
-                )}
+          <div
+            className={cn(
+              "grid transition-[grid-template-rows,opacity,visibility] duration-[250ms] ease-[var(--ease-out)] motion-reduce:transition-none lg:visible lg:grid-rows-[1fr] lg:opacity-100",
+              detailsOpen
+                ? "visible grid-rows-[1fr] opacity-100"
+                : "invisible grid-rows-[0fr] opacity-0",
+            )}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <div id="note-details-panel" className="space-y-5 p-4 sm:space-y-6 sm:p-5">
+                <section className="space-y-3 border-b border-border pb-5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-accent">
+                      <NoteFileIcon fileType={material.data?.fileType} />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <h2 className="text-sm leading-5 font-medium wrap-anywhere">
+                        {active.title}
+                      </h2>
+                      <p className="truncate text-xs text-muted-foreground" title={active.fileName}>
+                        {active.fileName}
+                        {material.data?.fileSize
+                          ? ` · ${(material.data.fileSize / (1024 * 1024)).toFixed(2)} MB`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <Button asChild variant="outline" size="sm" className="w-full justify-between">
+                    <Link href={noteHref}>
+                      <span className="flex items-center gap-2">
+                        <BookOpen aria-hidden="true" />
+                        Open in workspace
+                      </span>
+                      <ArrowSquareOut aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </section>
+
+                <section className="space-y-2">
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    Overview
+                  </h3>
+                  {overview.isPending ? (
+                    <div role="status" aria-label="Loading note overview" className="space-y-2">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-2/3" />
+                    </div>
+                  ) : overview.data?.overview ? (
+                    <p className="text-sm leading-6 text-muted-foreground">
+                      {overview.data.overview}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No overview available for this note.
+                    </p>
+                  )}
+                </section>
+
+                <section className="space-y-2.5 border-t border-border pt-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      Topics
+                    </h3>
+                    {topics.data && topics.data.length > 0 && (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {topics.data.length}
+                      </span>
+                    )}
+                  </div>
+                  {topics.isPending ? (
+                    <div role="status" aria-label="Loading note topics" className="space-y-2">
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-4/5" />
+                    </div>
+                  ) : topics.data && topics.data.length > 0 ? (
+                    <ul className="space-y-1">
+                      {topics.data.map((topic) => {
+                        const isSelected = activity === "quiz" && topicId === topic.id;
+                        return (
+                          <li key={topic.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActivity("quiz");
+                                setTopicId(topic.id);
+                                setDetailsOpen(false);
+                                if (window.innerWidth < 1024) {
+                                  window.scrollTo({ top: 0 });
+                                }
+                                mainPanelRef.current?.scrollTo({ top: 0 });
+                              }}
+                              className={cn(
+                                "w-full cursor-pointer rounded-md px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                isSelected
+                                  ? "bg-accent font-medium text-accent-foreground"
+                                  : "text-foreground hover:bg-muted/70",
+                              )}
+                            >
+                              <span className="block truncate">{topic.title}</span>
+                              {topic.summary && (
+                                <span className="mt-0.5 line-clamp-2 block text-xs leading-4 font-normal text-muted-foreground">
+                                  {topic.summary}
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No topics extracted.</p>
+                  )}
+                </section>
               </div>
-              {topics.isPending ? (
-                <div role="status" aria-label="Loading note topics" className="space-y-2">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-4/5" />
-                </div>
-              ) : topics.data && topics.data.length > 0 ? (
-                <ul className="space-y-1">
-                  {topics.data.map((topic) => {
-                    const isSelected = activity === "quiz" && topicId === topic.id;
-                    return (
-                      <li key={topic.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActivity("quiz");
-                            setTopicId(topic.id);
-                            if (window.innerWidth < 1024) {
-                              window.scrollTo({ top: 0, behavior: "smooth" });
-                            }
-                            mainPanelRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
-                          className={cn(
-                            "w-full cursor-pointer rounded-md px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                            isSelected
-                              ? "bg-accent font-medium text-accent-foreground"
-                              : "text-foreground hover:bg-muted/70",
-                          )}
-                        >
-                          <span className="block truncate">{topic.title}</span>
-                          {topic.summary && (
-                            <span className="mt-0.5 line-clamp-2 block text-xs leading-4 font-normal text-muted-foreground">
-                              {topic.summary}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">No topics extracted.</p>
-              )}
-            </section>
+            </div>
           </div>
         </aside>
       </div>

@@ -106,7 +106,7 @@ export function PracticeSession({
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              <div className="mx-auto w-full max-w-2xl px-4 py-5 sm:px-6 sm:py-8">{children}</div>
+              <div className="mx-auto w-full max-w-2xl px-4 py-5 sm:px-6 sm:py-6">{children}</div>
             </div>
 
             {footer && (

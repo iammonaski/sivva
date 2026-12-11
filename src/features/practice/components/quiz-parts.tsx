@@ -313,7 +313,7 @@ export function QuizForm({
           }
           onSubmit(event);
         }}
-        className="space-y-5 sm:space-y-6"
+        className="space-y-4 sm:space-y-5"
         aria-busy={submitting}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -427,7 +427,7 @@ export function QuizForm({
         <h3
           ref={heading}
           tabIndex={-1}
-          className="text-lg leading-7 font-medium tracking-tight wrap-anywhere outline-none sm:text-2xl sm:leading-8"
+          className="text-lg leading-7 font-medium tracking-tight wrap-anywhere outline-none sm:text-xl sm:leading-7"
         >
           {question.prompt}
         </h3>
@@ -435,7 +435,7 @@ export function QuizForm({
         <fieldset
           key={index}
           disabled={submitting || check.isPending || !!checked}
-          className="min-w-0 space-y-2.5 sm:space-y-3"
+          className="min-w-0 space-y-2.5"
         >
           <legend className="sr-only">Choose an answer</legend>
           {question.choices.map((choice, option) => {
@@ -446,7 +446,7 @@ export function QuizForm({
               <label
                 key={option}
                 className={cn(
-                  "flex min-h-13 items-start gap-3 rounded-xl border bg-surface px-3.5 py-3 text-sm leading-6 transition-[border-color,background-color,transform] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:px-4 sm:py-3.5 sm:text-base",
+                  "flex min-h-13 items-start gap-3 rounded-xl border bg-surface px-3.5 py-3 text-sm leading-6 transition-[border-color,background-color,transform] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-0 sm:px-4 sm:py-2.5 sm:text-[15px]",
                   isCorrect
                     ? "border-primary bg-accent/65"
                     : isMissed
@@ -467,7 +467,7 @@ export function QuizForm({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium text-muted-foreground",
+                    "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium text-muted-foreground sm:size-6",
                     (isCorrect || (isSelected && !checked)) && "bg-primary text-primary-foreground",
                     isMissed && "bg-destructive/15 text-destructive",
                   )}
@@ -496,7 +496,7 @@ export function QuizForm({
           <div
             role="status"
             className={cn(
-              "space-y-2.5 rounded-xl border p-4 text-sm leading-6 sm:p-5",
+              "space-y-2 rounded-xl border p-4 text-sm leading-6",
               checked.correct
                 ? "border-primary/25 bg-accent/45"
                 : "border-destructive/25 bg-destructive/5",
