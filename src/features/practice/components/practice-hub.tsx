@@ -24,6 +24,15 @@ import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { MobileWorkspaceMenu } from "@/components/layout/workspace-menu";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -212,81 +221,117 @@ function PracticeWorkspace({
 
   const quizControls: ReactNode = <div className="space-y-4">{scopeControl}</div>;
 
+  const mobileModeValue =
+    activity === "flashcards" ? "flashcards" : quizMode === "test" ? "test" : "quiz";
+  const mobileModeLabel =
+    mobileModeValue === "flashcards" ? "Cards" : mobileModeValue === "test" ? "Test" : "Quiz";
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-surface dark:bg-background">
       <header
         aria-label="Practice workspace"
-        className="flex shrink-0 flex-col gap-2 border-b border-border bg-surface px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 sm:px-5 md:grid md:min-h-14 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-3 md:pt-[max(0.25rem,env(safe-area-inset-top))] md:pb-1 dark:bg-background"
+        className="flex min-h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-surface px-3 py-2 sm:px-5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-3 md:py-1 dark:bg-background"
       >
-        <div className="flex min-w-0 items-center justify-between gap-2 md:contents">
-          <div className="min-w-0 flex-1 md:max-w-xs md:flex-none">
-            <PracticeNotePicker note={active} onSelect={onSelectNote} />
-          </div>
+        <div className="min-w-0 flex-1 md:max-w-xs md:flex-none">
+          <PracticeNotePicker note={active} onSelect={onSelectNote} />
+        </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 md:order-3 md:gap-2 md:justify-self-end">
-            {activity === "quiz" && (
+        <div
+          role="tablist"
+          aria-label="Practice activity"
+          className="hidden gap-0.5 justify-self-center rounded-lg bg-muted/65 p-0.5 md:flex"
+        >
+          <Button
+            type="button"
+            role="tab"
+            size="sm"
+            variant="ghost"
+            aria-selected={activity === "quiz"}
+            onClick={() => setActivity("quiz")}
+            className={cn(
+              "min-w-11 gap-1.5 px-2.5",
+              activity === "quiz"
+                ? "bg-surface text-foreground hover:bg-surface"
+                : "text-muted-foreground",
+            )}
+          >
+            <ListChecks aria-hidden="true" />
+            <span>Quiz</span>
+          </Button>
+          <Button
+            type="button"
+            role="tab"
+            size="sm"
+            variant="ghost"
+            aria-selected={activity === "flashcards"}
+            onClick={() => setActivity("flashcards")}
+            className={cn(
+              "min-w-11 gap-1.5 px-2.5",
+              activity === "flashcards"
+                ? "bg-surface text-foreground hover:bg-surface"
+                : "text-muted-foreground",
+            )}
+          >
+            <Cards aria-hidden="true" />
+            <span>Flashcards</span>
+          </Button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2 md:justify-self-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 size="sm"
-                variant={quizMode === "test" ? "secondary" : "outline"}
-                aria-pressed={quizMode === "test"}
-                onClick={() => {
-                  setQuizMode((prev) => (prev === "test" ? "quiz" : "test"));
-                  setTestStarted(false);
-                }}
-                className="hidden gap-1.5 md:inline-flex"
+                variant="outline"
+                aria-label={`Practice mode: ${mobileModeLabel}`}
+                className="shrink-0 gap-1.5 px-2.5 md:hidden"
               >
-                <ClipboardText aria-hidden="true" />
-                <span className="hidden lg:inline">Test mode</span>
+                {mobileModeValue === "flashcards" ? (
+                  <Cards className="text-primary" aria-hidden="true" />
+                ) : mobileModeValue === "test" ? (
+                  <ClipboardText className="text-primary" aria-hidden="true" />
+                ) : (
+                  <ListChecks className="text-primary" aria-hidden="true" />
+                )}
+                <span>{mobileModeLabel}</span>
+                <CaretDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
               </Button>
-            )}
-            <NotificationsPopover />
-            <ThemeToggle className="hidden lg:inline-flex" />
-            <MobileWorkspaceMenu />
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 md:order-2 md:justify-center">
-          <div
-            role="tablist"
-            aria-label="Practice activity"
-            className="grid flex-1 grid-cols-2 gap-0.5 rounded-lg bg-muted/65 p-0.5 md:flex md:flex-none"
-          >
-            <Button
-              type="button"
-              role="tab"
-              size="sm"
-              variant="ghost"
-              aria-selected={activity === "quiz"}
-              onClick={() => setActivity("quiz")}
-              className={cn(
-                "min-w-11 gap-1.5 px-2.5",
-                activity === "quiz"
-                  ? "bg-surface text-foreground hover:bg-surface"
-                  : "text-muted-foreground",
-              )}
-            >
-              <ListChecks aria-hidden="true" />
-              <span>Quiz</span>
-            </Button>
-            <Button
-              type="button"
-              role="tab"
-              size="sm"
-              variant="ghost"
-              aria-selected={activity === "flashcards"}
-              onClick={() => setActivity("flashcards")}
-              className={cn(
-                "min-w-11 gap-1.5 px-2.5",
-                activity === "flashcards"
-                  ? "bg-surface text-foreground hover:bg-surface"
-                  : "text-muted-foreground",
-              )}
-            >
-              <Cards aria-hidden="true" />
-              <span>Flashcards</span>
-            </Button>
-          </div>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuLabel>Practice mode</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup
+                value={mobileModeValue}
+                onValueChange={(value) => {
+                  if (value === "flashcards") {
+                    setActivity("flashcards");
+                  } else if (value === "test") {
+                    setActivity("quiz");
+                    setQuizMode("test");
+                    setTestStarted(false);
+                  } else {
+                    setActivity("quiz");
+                    setQuizMode("quiz");
+                    setTestStarted(false);
+                  }
+                }}
+              >
+                <DropdownMenuRadioItem value="quiz">
+                  <ListChecks aria-hidden="true" />
+                  Quiz
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="test">
+                  <ClipboardText aria-hidden="true" />
+                  Test mode
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="flashcards">
+                  <Cards aria-hidden="true" />
+                  Flashcards
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {activity === "quiz" && (
             <Button
@@ -298,12 +343,15 @@ function PracticeWorkspace({
                 setQuizMode((prev) => (prev === "test" ? "quiz" : "test"));
                 setTestStarted(false);
               }}
-              className="shrink-0 gap-1.5 md:hidden"
+              className="hidden gap-1.5 md:inline-flex"
             >
               <ClipboardText aria-hidden="true" />
-              <span>Test mode</span>
+              <span className="hidden lg:inline">Test mode</span>
             </Button>
           )}
+          <NotificationsPopover />
+          <ThemeToggle className="hidden lg:inline-flex" />
+          <MobileWorkspaceMenu />
         </div>
       </header>
 
@@ -745,15 +793,10 @@ export function PracticeHubSkeleton() {
       aria-label="Loading practice workspace"
       className="flex min-h-0 flex-1 flex-col bg-surface dark:bg-background"
     >
-      <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:px-5 md:min-h-14 md:flex-row md:items-center md:justify-between md:py-1">
-        <div className="flex items-center justify-between gap-2 md:contents">
-          <Skeleton className="h-11 flex-1 md:h-9 md:w-52 md:flex-none" />
-          <Skeleton className="h-11 w-24 md:order-3 md:h-8 md:w-28" />
-        </div>
-        <div className="flex items-center gap-2 md:order-2">
-          <Skeleton className="h-11 flex-1 rounded-lg md:h-8 md:w-44 md:flex-none" />
-          <Skeleton className="h-11 w-28 md:hidden" />
-        </div>
+      <div className="flex min-h-14 items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-5 md:py-1">
+        <Skeleton className="h-11 flex-1 md:h-9 md:w-52 md:flex-none" />
+        <Skeleton className="hidden h-8 w-44 rounded-lg md:block" />
+        <Skeleton className="h-11 w-40 shrink-0 md:h-8 md:w-28" />
       </div>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 py-6 sm:px-8 sm:py-8">
