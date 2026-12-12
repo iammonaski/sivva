@@ -1,239 +1,150 @@
 # Sivva
 
-> **Learn smarter. Study better.**  
-> A focused AI study companion designed to turn lecture notes and course documents into structured, actionable study workspaces.
+> **Learn smarter. Study better.**
 
----
+Sivva turns lecture documents into a focused study workspace. Upload notes, review an AI-generated guide, explore related learning resources, ask questions grounded in your material, and practise with quizzes or flashcards.
 
-## Overview
+Sivva is a personal study app for the developer and coursemates. It is not intended as a general-purpose learning platform.
 
-**Sivva** is a personal, focused study application built for students and coursemates. Instead of acting as an overwhelming platform or generic chatbot, Sivva takes your course materials (lecture slides, notes, PDFs, and DOCX documents), securely extracts their content, and generates a structured study workspace:
+## What you can do
 
-- **Executive overview & summaries**: Quick high-level breakdown of the entire document.
-- **Ordered topic outline**: Step-by-step topic breakdown with focused summaries.
-- **Key concepts & glossary**: Structured definitions and essential terminology.
-- **Grounded AI tutor**: Interactive Q&A strictly grounded in the uploaded material, citing genuine source pages and headings.
+- Upload PDF and DOCX documents to private Cloudinary storage.
+- Extract document text and headings, then generate an overview, ordered topics, key concepts, and a glossary with Gemini.
+- Navigate between the overview, topics, study guide, source document, related resources, and tutor in a material workspace.
+- Ask follow-up questions in a streaming tutor chat. Answers use retrieved document passages and include source references; conversation history is saved.
+- Find topic-related YouTube videos and OpenAlex papers. Article and open textbook search through Brave is implemented but not currently exposed in the workspace.
+- Generate topic and whole-document quizzes, review saved attempts, and create, edit, and study flashcards.
+- Browse and search a personal library, dashboard, and practice history.
 
----
+Uploads are limited to PDF and DOCX and validated on the server. Originals are private, and access is scoped to the signed-in owner. AI-generated analysis and practice depend on a working Gemini API key.
 
-## Tech Stack
+## Stack
 
-| Layer                | Technology                                                                                           | Purpose / Notes                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| **Framework**        | [Next.js 16](https://nextjs.org/) (App Router) + TypeScript                                          | Full-stack architecture; Server Components by default                      |
-| **Styling & UI**     | [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)                    | Custom design tokens; skeleton loaders for all loading states              |
-| **Icons**            | [Phosphor Icons](https://phosphoricons.com/) (`@phosphor-icons/react`)                               | Clean, consistent icon set                                                 |
-| **API & Transport**  | [tRPC v11](https://trpc.io/) + [TanStack React Query](https://tanstack.com/query)                    | End-to-end type safety for queries and mutations                           |
-| **Authentication**   | [Better Auth](https://www.better-auth.com/)                                                          | Email/password and Google OAuth; PostgreSQL/Drizzle integration            |
-| **Database & ORM**   | [PostgreSQL](https://www.postgresql.org/) (Docker / Neon) + [Drizzle ORM](https://orm.drizzle.team/) | Relational schema, migrations in `drizzle/`, type-safe queries             |
-| **File Storage**     | [Cloudinary](https://cloudinary.com/) (Authenticated / Private)                                      | Secure, private storage under `sivva/materials/` with expiring signed URLs |
-| **AI Analysis**      | [Google Gemini API](https://ai.google.dev/) (via REST)                                               | Server-side structured generation validated with Zod schemas               |
-| **Document Parsing** | `unpdf` (PDF) + `mammoth` (DOCX)                                                                     | Server-side text and heading extraction with boundary tracking             |
-| **Validation**       | [Zod](https://zod.dev/)                                                                              | Strict validation at all boundaries (tRPC inputs, AI outputs, env vars)    |
-| **Testing**          | [Vitest](https://vitest.dev/)                                                                        | Isolated unit tests and PostgreSQL integration test suite                  |
-| **Package Manager**  | [Bun](https://bun.sh/)                                                                               | Fast package management and runtime scripts                                |
+- Next.js 16 App Router, React, and TypeScript
+- Tailwind CSS v4, shadcn/ui, Radix UI, and Phosphor Icons
+- tRPC and TanStack React Query for typed application queries and mutations
+- Better Auth for email/password and Google sign-in
+- PostgreSQL and Drizzle ORM
+- Cloudinary for private document storage
+- Gemini for document analysis, tutoring, quizzes, and flashcards
+- `unpdf` and `mammoth` for PDF and DOCX extraction; Zod for boundary validation
+- Bun for package management and scripts
 
----
-
-## Architecture & Design Principles
-
-### Golden Rule: Thin Transport, Rich Feature Services
-
-- **Routers and Route Handlers are thin**: They authenticate requests, validate inputs, and delegate directly to feature services.
-- **Feature services own business logic**: Services in `src/features/*/services/` encapsulate core domain logic and are free from tRPC or React dependencies.
-
-```
-Client (App Router + React Query + Phosphor Icons)
-  │
-  ├──► tRPC Router (`src/server/trpc/routers/`) ──┐
-  │                                               ▼
-  └──► Route Handlers (`src/app/api/`) ───► Feature Services (`src/features/*/services/`)
-                                                  │
-                                                  ├──► PostgreSQL (via Drizzle ORM)
-                                                  ├──► Cloudinary (Private Asset Storage)
-                                                  └──► Gemini API (Structured Prompts)
-```
-
-### Document Ingestion & Analysis Pipeline
-
-1. **Upload & Storage**: Files are validated (PDF signature / DOCX structure, max 4 MiB) and uploaded to Cloudinary as private, authenticated assets.
-2. **Immediate Feedback**: The upload endpoint returns an HTTP 202 response with a material record in `processing` status.
-3. **Background Processing**: Next.js `after()` triggers text extraction, chunking (preserving genuine page numbers and headings without fabricating page counts), and structured Gemini analysis.
-4. **Structured Gemini Inference**: Gemini generates overviews, ordered topics, key concepts, and glossary terms strictly validated against Zod schemas. Topics and study guides persist atomically as the status transitions to `ready`.
-5. **Private Access**: Uploaded originals are never public; files are accessed strictly via authenticated, short-lived signed URLs.
-
-### Design System
-
-- **Palette**: Nature-inspired academic tones — Forest Green (`#0F5132`), Sage Green (`#A7C957`), Mint (`#E8F5E9`), Neutral Surface (`#FFFFFF`), and Soft Background (`#FAFAF8`).
-- **Typography**: Plus Jakarta Sans.
-- **UX Consistency**: Skeleton loaders are used everywhere data is fetching — no bare "Loading..." text strings or disruptive spinners.
-
----
-
-## Project Structure
-
-```
-src/
-├── app/                          # Next.js App Router (pages and layouts)
-│   ├── (auth)/                   # Login and register pages
-│   ├── (app)/                    # Protected workspace routes
-│   │   ├── dashboard/            # Dashboard and statistics
-│   │   ├── library/              # Document library & upload dialog
-│   │   │   └── [materialId]/     # Study workspace (Overview, Topics, Study Guide, Tutor)
-│   │   └── settings/             # User settings
-│   └── api/                      # Route Handlers
-│       ├── auth/[...all]/        # Better Auth endpoint
-│       ├── trpc/[trpc]/          # tRPC HTTP handler
-│       └── materials/            # File upload & authenticated download
-│
-├── features/                     # Feature modules (domain business logic)
-│   ├── materials/                # Uploads, metadata, ownership, storage integration
-│   ├── documents/                # PDF/DOCX extractors, section chunking
-│   ├── analysis/                 # Document summaries, topics, concept extraction
-│   ├── tutor/                    # Grounded Q&A, retrieval, source citations
-│   └── dashboard/                # Dashboard queries and aggregations
-│
-├── server/                       # API composition layer
-│   └── trpc/                     # Routers, procedures, auth middleware, and context
-│
-├── components/                   # UI components (shadcn/ui + shared layout)
-│   ├── ui/                       # Kebab-case UI elements (button, input, skeleton, etc.)
-│   └── layout/                   # Sidebar, app header, navigation
-│
-└── lib/                          # Infrastructure and shared libraries
-    ├── auth/                     # Better Auth server and client configurations
-    ├── db/                       # Drizzle database client and schema definitions
-    ├── ai/                       # Gemini REST client, prompts, and Zod schemas
-    ├── storage/                  # Cloudinary integration adapter
-    └── env.ts                    # Strict Zod environment variable validation
-```
-
----
-
-## Getting Started
+## Run locally
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/) (v1.1+)
-- [Docker](https://www.docker.com/) & Docker Compose (for local PostgreSQL)
+- Bun (the repository uses Bun 1.4.4)
+- Docker with Docker Compose, or an accessible PostgreSQL database
+- Google OAuth credentials, a Gemini API key, and Cloudinary credentials
 
-### 1. Clone & Install Dependencies
+### 1. Install dependencies
 
 ```bash
-git clone git@github.com:iammonaski/sivva.git
-cd sivva
 bun install
 ```
 
-### 2. Configure Environment Variables
-
-Copy the example environment configuration:
+### 2. Configure environment
 
 ```bash
 cp .env.example .env
 ```
 
-Update `.env` with your credentials:
+Set the required values in `.env`:
 
-```ini
-# Environment
-NODE_ENV=development
+| Variable                                                               | Purpose                                                                    |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | PostgreSQL connection string                                               |
+| `BETTER_AUTH_SECRET`                                                   | Auth signing secret; at least 16 characters                                |
+| `BETTER_AUTH_URL`                                                      | App origin, usually `http://localhost:3000`                                |
+| `NEXT_PUBLIC_APP_URL`                                                  | Public app origin used by the auth client; usually `http://localhost:3000` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                            | Google sign-in OAuth credentials                                           |
+| `GEMINI_API_KEY`                                                       | Server-side Gemini access                                                  |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Private document storage                                                   |
 
-# Database (PostgreSQL)
-DATABASE_URL=postgresql://sivva:sivva_dev_password@localhost:5432/sivva
+`GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`. The app validates required settings at startup, so replace the placeholders in `.env.example` with real credentials before using the corresponding services.
 
-# Better Auth
-BETTER_AUTH_SECRET=dev_secret_sivva_study_companion_32chars_min
-BETTER_AUTH_URL=http://localhost:3000
+Optional resource-provider keys:
 
-# Google OAuth (Optional for local development)
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
+| Variable               | Purpose                                                           |
+| ---------------------- | ----------------------------------------------------------------- |
+| `YOUTUBE_API_KEY`      | Enables YouTube lesson search                                     |
+| `OPENALEX_API_KEY`     | Raises the OpenAlex API quota; paper search also works without it |
+| `BRAVE_SEARCH_API_KEY` | Server-side Brave search integration; its UI is currently hidden  |
 
-# Gemini AI API
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
+Keep all provider secrets server-side. Do not prefix them with `NEXT_PUBLIC_`.
 
-# Cloudinary (Private document storage)
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-```
+### 3. Start PostgreSQL
 
-### 3. Start Local Database
-
-Spin up the local PostgreSQL container:
+For the included local database:
 
 ```bash
 docker compose up -d
 ```
 
-Apply database migrations:
+The default connection is `postgresql://sivva:sivva_dev_password@localhost:5432/sivva`, matching `.env.example`. To use a different local database, update `DATABASE_URL` and the Docker Compose settings together.
+
+Apply the checked-in migrations to a new database:
 
 ```bash
-bunx drizzle-kit push
+bunx drizzle-kit migrate
 ```
 
-### 4. Run the Development Server
+### 4. Start the app
 
 ```bash
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000). Create an account, upload a PDF or DOCX from the library, and open the processed material to study it.
 
----
+## Routes
 
-## Available Scripts
+| Path                    | Description                           |
+| ----------------------- | ------------------------------------- |
+| `/`                     | Landing page and signed-in redirect   |
+| `/login`, `/register`   | Authentication                        |
+| `/dashboard`            | Study dashboard                       |
+| `/library`              | Personal material library and uploads |
+| `/library/[materialId]` | Material study workspace              |
+| `/practice`             | Quizzes and flashcards                |
+| `/practice/attempts`    | Saved practice attempts               |
+| `/settings`             | Account settings                      |
 
-| Command                    | Description                                                         |
-| -------------------------- | ------------------------------------------------------------------- |
-| `bun dev`                  | Starts the Next.js development server                               |
-| `bun run build`            | Builds the application for production                               |
-| `bun start`                | Starts the production server                                        |
-| `bun run lint`             | Runs ESLint checks                                                  |
-| `bun run test`             | Runs the Vitest unit test suite                                     |
-| `bun run test:integration` | Runs PostgreSQL integration tests (requires local Docker container) |
+## Useful scripts
 
----
+| Command                     | Description                                                        |
+| --------------------------- | ------------------------------------------------------------------ |
+| `bun dev`                   | Run the development server                                         |
+| `bun run build`             | Build for production                                               |
+| `bun start`                 | Serve the production build                                         |
+| `bun run lint`              | Run ESLint                                                         |
+| `bun run test`              | Run the Vitest unit suite                                          |
+| `bun run test:integration`  | Run integration tests (requires PostgreSQL and test configuration) |
+| `bunx drizzle-kit generate` | Generate a migration from schema changes                           |
+| `bunx drizzle-kit migrate`  | Apply committed migrations                                         |
 
-### Try the Resources tab
+## Project layout
 
-Enable **YouTube Data API v3** in Google Cloud and add a server-only `YOUTUBE_API_KEY` to `.env` (or to the deployment environment). Restrict the key to YouTube Data API v3. Leave the variable unset if you don’t want to enable search; the rest of the app still works.
+```text
+src/
+├── app/                 # App Router pages, layouts, and Route Handlers
+├── components/          # Shared layout and UI components
+├── features/            # Feature UI, schemas, and business services
+│   ├── analysis/
+│   ├── dashboard/
+│   ├── documents/
+│   ├── materials/
+│   ├── practice/
+│   ├── resources/
+│   └── tutor/
+├── lib/                 # Auth, database, AI, storage, and shared utilities
+└── server/trpc/         # tRPC context, procedures, and routers
+drizzle/                 # PostgreSQL migrations
+```
 
-In a ready material, open **Resources**, choose a topic, then use **Video lessons** for YouTube or **Papers** for open-access articles and reviews from [OpenAlex](https://openalex.org/). Basic OpenAlex searches work without a key; add a server-only `OPENALEX_API_KEY` for a higher quota.
+Route Handlers and tRPC routers handle transport and validation; feature services own business logic. Gemini calls run on the server. Uploaded files are stored privately, while extracted text, document sections, topics, study guides, conversations, and practice data are persisted in PostgreSQL.
 
-Each search uses the selected topic title without sending the file, summary, or account details. Sivva returns up to five matches per search and explains which topic terms appeared in each result’s metadata. These are external suggestions, not tutor sources or endorsements. Providers impose search limits.
+## Design
 
-The [Brave Search](https://brave.com/search/api/) integration for articles, documentation, and [Open Textbook Library](https://open.umn.edu/opentextbooks) titles is hidden in the workspace. The server integration uses `BRAVE_SEARCH_API_KEY`; setting it alone does not show the feature.
-
-### Try a topic quiz
-
-With the topic quiz schema applied and Gemini configured, open a ready document, go to **Topics**, and select **Practice this topic**. Generate a quiz of up to five questions from the uploaded notes, then submit to see your score, explanations, and source excerpts. Use **Retry quiz** to take the same questions without another AI request, or **Generate a new quiz** for a different set. Recent attempts are saved for that topic.
-
-## Roadmap
-
-- [x] **Phase 1: Upload & Understand**
-  - [x] Next.js foundation, design system, and responsive shell
-  - [x] PostgreSQL, Drizzle schema, migrations, and Better Auth
-  - [x] Private Cloudinary upload pipeline with server-side validation
-  - [x] Text and heading extraction for PDF and DOCX
-  - [x] Structured Gemini analysis (overviews, topics, glossary, key concepts)
-  - [x] Grounded Q&A with streaming, source citations, and saved chat history ([API contract](docs/tutor-streaming-api.md))
-  - [x] Full tabbed study workspace
-- [ ] **Phase 2: Related Resources**
-  - [x] Topic-specific YouTube lessons with match explanations
-  - [ ] Relevant articles, documentation, and open textbooks (implemented, hidden in the workspace)
-  - [x] Topic-specific open-access papers from OpenAlex
-- [ ] **Phase 3: Practice & Revision**
-  - [x] Topic-based quizzes with saved attempts and source-linked feedback
-  - [ ] Whole-document quiz generation
-  - [ ] Editable concept flashcards with basic review
-- [ ] **Phase 4: Guided Learning**
-  - [ ] Prerequisite concept mapping and adaptive study schedules
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
+Sivva uses a quiet academic visual style: forest green (`#0F5132`), sage (`#A7C957`), mint (`#E8F5E9`), warm off-white (`#FAFAF8`), and Plus Jakarta Sans. The interface is designed to keep the current study task clear and focused.
