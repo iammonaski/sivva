@@ -17,6 +17,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
+  --color-panel: var(--panel);
+  --color-panel-foreground: var(--panel-foreground);
+  --color-panel-button: var(--panel-button);
+  --color-panel-button-foreground: var(--panel-button-foreground);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
 
@@ -59,6 +64,16 @@
   --accent: #e8f5e9;
   --accent-foreground: #0f5132;
 
+  /* Landing page surface the hero fades into. */
+  --page-top: var(--background);
+  --page-surface: color-mix(in srgb, var(--foreground) 4%, var(--background));
+
+  /* Large branded panels: soft in light mode. */
+  --panel: var(--accent);
+  --panel-foreground: var(--accent-foreground);
+  --panel-button: var(--primary);
+  --panel-button-foreground: var(--primary-foreground);
+
   /* Muted */
   --muted: #f3f4f6;
   --muted-foreground: #6b7280;
@@ -96,6 +111,15 @@
   --secondary-foreground: #101b12;
   --accent: #1d3123;
   --accent-foreground: #a5dfbb;
+
+  --page-top: #0c0c0c;
+  --page-surface: color-mix(in srgb, var(--foreground) 3%, var(--page-top));
+
+  /* Large branded panels: deep emerald in dark mode. */
+  --panel: #24845b;
+  --panel-foreground: #ffffff;
+  --panel-button: #b9e4cb;
+  --panel-button-foreground: #0b2a1d;
 
   --muted: #2a2a2a;
   --muted-foreground: #a1a1a1;
