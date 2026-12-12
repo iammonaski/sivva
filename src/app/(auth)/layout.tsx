@@ -26,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           aria-label="Sivva home"
           className="relative w-fit rounded-md focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
         >
-          <Logo className="[&_span:last-child]:text-white [&_svg]:text-white" />
+          <Logo className="[&_img]:brightness-0 [&_img]:invert [&_span:last-child]:text-white" />
         </Link>
 
         <div className="relative max-w-xl py-12">
@@ -80,15 +80,13 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
         <main className="flex flex-1 items-center justify-center py-8">
           <div className="w-full max-w-[440px]">
-            <div className="mb-8 flex items-center justify-center lg:hidden">
+            <div className="mb-8 flex items-center lg:hidden">
               <Link href="/" aria-label="Sivva home">
                 <Logo />
               </Link>
             </div>
-            <div className="rounded-2xl border border-border bg-surface p-6 shadow-[0_18px_60px_-40px_rgba(15,81,50,0.32)] sm:p-9">
-              {children}
-            </div>
-            <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
+            {children}
+            <p className="mt-6 text-xs leading-5 text-muted-foreground">
               Sivva · Learn smarter. Study better.
             </p>
           </div>

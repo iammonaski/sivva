@@ -58,7 +58,7 @@ export default function LoginPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2 text-center">
+      <div className="space-y-2">
         <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
           Welcome back
         </p>
@@ -82,7 +82,7 @@ export default function LoginPage() {
       <Button
         type="button"
         variant="outline"
-        className="h-11 w-full gap-2.5 rounded-xl border-border bg-surface text-sm font-medium hover:bg-muted"
+        className="h-12 w-full gap-2.5 rounded-xl border-border bg-surface text-sm font-medium hover:bg-muted"
         onClick={handleGoogleSignIn}
         disabled={isGoogleLoading || isLoading}
         aria-busy={isGoogleLoading}
@@ -114,7 +114,7 @@ export default function LoginPage() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-12 rounded-xl bg-background px-4 text-base shadow-none sm:text-sm"
+            className="h-[52px] rounded-md border-input bg-surface px-4 text-base shadow-none sm:text-sm"
             required
             disabled={isLoading || isGoogleLoading}
           />
@@ -131,7 +131,7 @@ export default function LoginPage() {
             placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="h-12 rounded-xl bg-background px-4 text-base shadow-none sm:text-sm"
+            className="h-[52px] rounded-md border-input bg-surface px-4 text-base shadow-none sm:text-sm"
             required
             disabled={isLoading || isGoogleLoading}
           />
@@ -139,7 +139,7 @@ export default function LoginPage() {
 
         <Button
           type="submit"
-          className="h-11 w-full rounded-xl text-sm"
+          className="h-12 w-full rounded-xl text-sm"
           disabled={isLoading || isGoogleLoading}
         >
           {isLoading && (
@@ -149,7 +149,7 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="text-center text-sm leading-5 text-muted-foreground">
+      <p className="text-sm leading-5 text-muted-foreground">
         New to Sivva?{" "}
         <Link
           href="/register"
