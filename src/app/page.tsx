@@ -57,7 +57,7 @@ export default function Home() {
             <h1 className="mt-6 text-[2.25rem] leading-[1.1] font-semibold tracking-[-0.045em] text-balance text-foreground motion-safe:animate-[fade-rise_0.6s_ease-out_0.06s_both] sm:text-6xl sm:leading-[1.04] lg:text-[4.25rem]">
               Understand more.
               <br />
-              Study <RotatingText texts={["smarter", "with focus", "with clarity"]} />
+              Study <RotatingText texts={["smarter", "faster", "with clarity"]} />
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-pretty text-muted-foreground motion-safe:animate-[fade-rise_0.6s_ease-out_0.12s_both] sm:text-base">
@@ -70,13 +70,13 @@ export default function Home() {
                 href="/register"
                 className={buttonVariants({
                   size: "lg",
-                  className: "h-11 w-full px-5 text-sm sm:w-auto",
+                  className: "h-11 w-max rounded-full! px-5 text-sm sm:w-auto",
                 })}
               >
                 Get started
                 <ButtonChevron />
               </Link>
-              <Link
+              {/*<Link
                 href="/login"
                 className={buttonVariants({
                   variant: "outline",
@@ -85,7 +85,7 @@ export default function Home() {
                 })}
               >
                 Sign in
-              </Link>
+              </Link>*/}
             </div>
 
             <ul className="mt-5 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground motion-safe:animate-[fade-rise_0.6s_ease-out_0.24s_both] sm:flex-row sm:gap-5">

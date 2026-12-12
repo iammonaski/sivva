@@ -16,7 +16,7 @@ export function SiteHeaderAuth() {
     return (
       <Link
         href="/dashboard"
-        className={buttonVariants({ size: "default", className: "rounded-full px-4" })}
+        className={buttonVariants({ size: "default", className: "rounded-full! px-4" })}
       >
         Dashboard
       </Link>
@@ -27,13 +27,13 @@ export function SiteHeaderAuth() {
     <>
       <Link
         href="/login"
-        className="rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+        className="hidden rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:flex"
       >
         Sign in
       </Link>
       <Link
         href="/register"
-        className={buttonVariants({ size: "default", className: "rounded-full px-4" })}
+        className={buttonVariants({ size: "default", className: "rounded-full! px-4" })}
       >
         Get started
       </Link>

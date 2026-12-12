@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Logo, LogoMark } from "@/components/shared/logo";
+import { Logo } from "@/components/shared/logo";
 import { SiteHeaderAuth } from "@/components/layout/site-header-auth";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
@@ -12,8 +12,7 @@ export function SiteHeader() {
           aria-label="Sivva home"
           className="flex h-11 shrink-0 items-center rounded-full px-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
         >
-          <LogoMark className="h-7 w-7 text-primary sm:hidden" />
-          <Logo className="hidden sm:inline-flex" />
+          <Logo />
         </Link>
 
         <nav aria-label="Header navigation" className="flex items-center gap-1">
