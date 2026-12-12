@@ -31,7 +31,7 @@ export function RotatingText({ texts, interval = 3200 }: RotatingTextProps) {
         aria-hidden="true"
         layout={reduceMotion ? false : "size"}
         transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-        className="relative inline-grid h-[1.1em] max-w-full overflow-hidden rounded-full bg-[#0f5132] px-4 align-middle text-white sm:px-5"
+        className="relative inline-grid h-[1.1em] max-w-full overflow-hidden rounded-full bg-[#0f5132] px-4 align-middle font-serif font-normal tracking-normal text-white italic sm:px-5"
       >
         <span className="invisible col-start-1 row-start-1 whitespace-nowrap">{activeText}</span>
         <span className="absolute inset-0 overflow-hidden">
