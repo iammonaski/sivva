@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export function LogoMark({ className }: { className?: string }) {
   return (
     <Image
-      src="/sivva-mark.png"
+      src="/sivva-mark-green.png"
       alt=""
       aria-hidden="true"
       width={400}
