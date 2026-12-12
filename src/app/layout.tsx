@@ -15,7 +15,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Sivva — AI Study Companion",
   description:
-    "Learn smarter. Study better. Upload lecture notes, understand content, and practice.",
+    "AI study companion. Turn lecture notes into study guides, grounded answers with page citations, quizzes, and flashcards.",
 };
 
 export default function RootLayout({
