@@ -18,6 +18,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
+  /* Primary call-to-action. Kept separate from --primary so dark mode can use a
+     deeper body, which leaves room for the specular edge light to read. */
+  --color-cta: var(--cta);
+  --color-cta-foreground: var(--cta-foreground);
+
   --color-panel: var(--panel);
   --color-panel-foreground: var(--panel-foreground);
   --color-panel-button: var(--panel-button);
@@ -56,6 +61,10 @@
   /* Primary: Forest Green */
   --primary: #0f5132;
   --primary-foreground: #ffffff;
+
+  /* CTA keeps the same forest body; white edge light sits at ~9:1 on it. */
+  --cta: #0f5132;
+  --cta-foreground: #ffffff;
 
   /* Secondary: Sage Green */
   --secondary: #a7c957;
@@ -108,6 +117,12 @@
   /* Deepened greens so the theme reads richer on dark surfaces. */
   --primary: #4bb07a;
   --primary-foreground: #071a10;
+
+  /* Deeper body for the CTA: #4bb07a only left 2.7:1 of headroom for a white
+     light, so the highlight had nowhere to read. This reaches ~3:1 against the
+     page and ~5.7:1 under white. */
+  --cta: #22744f;
+  --cta-foreground: #f2fff7;
   --secondary: #8fb761;
   --secondary-foreground: #101b12;
   --accent: #1d3123;
@@ -116,11 +131,13 @@
   --page-top: #0c0c0c;
   --page-surface: color-mix(in srgb, var(--foreground) 3%, var(--page-top));
 
-  /* Large branded panels: deep emerald in dark mode. */
+  /* Large branded panels: deep emerald in dark mode. The button inverts to a dark
+     body on the panel so its edge light has contrast to work with (3:1 boundary,
+     14:1 under white). */
   --panel: #24845b;
   --panel-foreground: #ffffff;
-  --panel-button: #b9e4cb;
-  --panel-button-foreground: #0b2a1d;
+  --panel-button: #0a3220;
+  --panel-button-foreground: #eafff2;
 
   --muted: #2a2a2a;
   --muted-foreground: #a1a1a1;

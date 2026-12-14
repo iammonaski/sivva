@@ -7,25 +7,23 @@ import {
   CaretLeft,
   CaretRight,
   ChatCircleDots,
-  Check,
   FileText,
   GithubLogo,
   Info,
   ListChecks,
   LockSimple,
+  Path,
   Plus,
   ShareNetwork,
   Sparkle,
   Star,
 } from "@phosphor-icons/react/dist/ssr";
 import { SiteHeader } from "@/components/layout/site-header";
-import { ButtonChevron } from "@/components/shared/button-chevron";
 import { DarkCarbonSpotlightBackground } from "@/components/shared/dark-carbon-spotlight-background";
 import { RotatingText } from "@/components/shared/rotating-text";
+import { SpecularCta } from "@/components/shared/specular-cta";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-const HIGHLIGHTS = ["Grounded in your notes", "Page-level citations", "Quizzes & flashcards"];
 
 // Cached so the copyright year is captured at build/revalidation time instead of
 // reading the clock during prerender (Cache Components rejects that).
@@ -75,30 +73,17 @@ export default function Home() {
             </p>
 
             <div className="mt-7 flex flex-col items-center justify-center gap-3 motion-safe:animate-[fade-rise_0.6s_ease-out_0.18s_both] sm:flex-row">
+              <SpecularCta href="/register">Get started</SpecularCta>
               <Link
-                href="/register"
-                className={buttonVariants({
-                  size: "lg",
-                  className: "h-11 w-max rounded-full! px-5 text-sm sm:w-auto",
-                })}
-              >
-                Get started
-                <ButtonChevron />
-              </Link>
-              <Link
-                href="https://github.com/iammonaski/sivva"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Star Sivva on GitHub (opens in a new tab)"
+                href="#how-it-works"
                 className={buttonVariants({
                   variant: "outline",
                   size: "lg",
                   className: "h-11 w-max rounded-full! px-5 text-sm sm:w-auto",
                 })}
               >
-                <GithubLogo weight="fill" aria-hidden="true" className="size-4" />
-                Star on GitHub
-                <Star weight="fill" aria-hidden="true" className="size-3.5 text-primary" />
+                How it works
+                <Path weight="bold" aria-hidden="true" className="size-4" />
               </Link>
               {/*<Link
                 href="/login"
@@ -111,24 +96,9 @@ export default function Home() {
                 Sign in
               </Link>*/}
             </div>
-
-            <ul className="mt-5 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground motion-safe:animate-[fade-rise_0.6s_ease-out_0.24s_both] sm:flex-row sm:gap-5">
-              {HIGHLIGHTS.map((item, index) => (
-                <li
-                  key={item}
-                  className={cn(
-                    "flex items-center gap-1.5",
-                    index > 0 && "sm:border-l sm:border-border sm:pl-5",
-                  )}
-                >
-                  <Check weight="bold" aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-                  {item}
-                </li>
-              ))}
-            </ul>
           </section>
 
-          <div className="relative left-1/2 z-10 mt-10 w-[calc(100vw-2rem)] max-w-5xl -translate-x-1/2 motion-safe:animate-[fade-rise_0.8s_ease-out_0.2s_both] sm:mt-14">
+          <div className="relative left-1/2 z-10 mt-14 w-[calc(100vw-2rem)] max-w-5xl -translate-x-1/2 motion-safe:animate-[fade-rise_0.8s_ease-out_0.2s_both] sm:mt-20">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -inset-x-5 -top-5 -z-10 hidden border-x border-dashed border-border/70 sm:block"
@@ -148,7 +118,7 @@ export default function Home() {
                 <div className="flex min-w-0 flex-1 justify-center">
                   <div className="flex h-7 w-full max-w-sm items-center justify-center gap-1.5 rounded-lg border border-border/70 bg-background/90 px-3 text-[11px] text-muted-foreground">
                     <LockSimple aria-hidden="true" className="h-3 w-3 shrink-0" />
-                    <span className="truncate">sivva.app/dashboard</span>
+                    <span className="truncate">sivva.vercel.app/dashboard</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
@@ -180,7 +150,7 @@ export default function Home() {
           </div>
         </div>
 
-        <section className="py-16 sm:py-24">
+        <section id="how-it-works" className="scroll-mt-24 py-16 sm:py-24">
           <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-medium tracking-[0.14em] text-primary uppercase">
@@ -391,16 +361,11 @@ export default function Home() {
                     Upload one lecture. Get a study guide, answers with citations, and practice
                     built from the same notes.
                   </p>
-                  <Link
-                    href="/register"
-                    className={cn(
-                      buttonVariants({ variant: "ghost", size: "lg" }),
-                      "mt-6 h-11 w-max bg-panel-button px-5 text-sm text-panel-button-foreground hover:bg-panel-button/85 hover:text-panel-button-foreground sm:mt-8",
-                    )}
-                  >
-                    Get started
-                    <ButtonChevron />
-                  </Link>
+                  <div className="mt-6 sm:mt-8">
+                    <SpecularCta href="/register" tone="panel">
+                      Get started
+                    </SpecularCta>
+                  </div>
                 </div>
 
                 <div className="overflow-hidden rounded-lg border border-border/70 bg-surface dark:border-panel-foreground/15">
