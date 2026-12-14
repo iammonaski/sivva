@@ -26,7 +26,9 @@ const SIZES: Record<SpecularButtonSize, string> = {
 const BUTTON =
   "relative isolate m-0 inline-flex cursor-pointer items-center justify-center gap-[0.5em] border-0 [font-family:inherit] font-medium leading-none tracking-[0.01em] [color:var(--sb-text-color)] [border-radius:var(--sb-radius)] [background:color-mix(in_srgb,var(--sb-tint)_calc(var(--sb-tint-opacity)*100%),transparent)] shadow-[0_10px_24px_-14px_rgba(0,0,0,0.45)] [-webkit-backdrop-filter:blur(var(--sb-blur))] [backdrop-filter:blur(var(--sb-blur))] outline-none [-webkit-tap-highlight-color:transparent] transition-transform duration-250 ease-[cubic-bezier(0.2,0.8,0.2,1)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[3px] focus-visible:[outline-color:color-mix(in_srgb,var(--sb-text-color)_55%,transparent)] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100";
 
-const PAD = 24;
+// Extra canvas room around the button, in CSS px. The widest glow (dark mode
+// uses spread 14) needs enough room to fade before the rectangular canvas edge.
+const PAD = 56;
 const TAU = Math.PI * 2;
 
 export interface SpecularButtonProps extends Omit<
@@ -144,7 +146,7 @@ void main() {
   // glow out before the canvas edge (PAD matches the constant in the caller).
   vec2 canvasHalf = uHalf + vec2(${PAD}.0 * uPx);
   float canvasEdge = min(canvasHalf.x - abs(p.x), canvasHalf.y - abs(p.y));
-  glow *= smoothstep(0.0, ${PAD}.0 * uPx * 0.5, canvasEdge);
+  glow *= smoothstep(0.0, ${PAD}.0 * uPx * 0.25, canvasEdge);
   float light = clamp((band * streak + glow * uGlow) * uIntensity, 0.0, 1.0);
   vec4 base = vec4(uBaseColor, 1.0) * hair * 0.6;
   outColor = vec4(uLineColor, 1.0) * light + base * (1.0 - light);
@@ -554,7 +556,12 @@ export default function SpecularButton({
     <>
       <canvas
         ref={canvasRef}
-        className="pointer-events-none absolute -inset-6 z-[1] block h-[calc(100%+48px)] w-[calc(100%+48px)]"
+        className="pointer-events-none absolute z-[1] block"
+        style={{
+          inset: -PAD,
+          width: `calc(100% + ${PAD * 2}px)`,
+          height: `calc(100% + ${PAD * 2}px)`,
+        }}
         aria-hidden="true"
       />
       <span className="relative z-[2] inline-flex items-center gap-[inherit]">{children}</span>
