@@ -84,9 +84,7 @@ export function Sidebar() {
               collapsed && "lg:hidden",
             )}
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary text-primary-foreground">
-              <LogoMark className="size-5" />
-            </span>
+            <LogoMark className="size-7 shrink-0" />
             <span className="hidden text-sm font-medium tracking-tight min-[360px]:inline">
               Sivva
             </span>
