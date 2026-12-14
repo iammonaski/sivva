@@ -473,7 +473,10 @@ export default function SpecularButton({
       wake();
     };
 
-    const onPointerDown = (event: PointerEvent) => {
+    // rootRef is a button/anchor union, so addEventListener falls back to the
+    // generic EventListener overload and requires an Event parameter.
+    const onPointerDown = (event: Event) => {
+      if (!(event instanceof PointerEvent)) return;
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.known = true;
