@@ -139,6 +139,12 @@ void main() {
   float inside = 1.0 - smoothstep(-0.6, 0.6, d);
   vec2 pool = (p - uEntry) / (uHalf.y * vec2(1.6, 1.1));
   float glow = streak * 0.2 * exp(-abs(d + width * 0.5) / (uSpread * uPx)) + inside * 0.08 * exp(-dot(pool, pool));
+  // The canvas is a rectangle with only PAD padding around the button, so a wide
+  // glow reaches its bounds and gets sliced into hard straight edges. Fade the
+  // glow out before the canvas edge (PAD matches the constant in the caller).
+  vec2 canvasHalf = uHalf + vec2(${PAD}.0 * uPx);
+  float canvasEdge = min(canvasHalf.x - abs(p.x), canvasHalf.y - abs(p.y));
+  glow *= smoothstep(0.0, ${PAD}.0 * uPx * 0.5, canvasEdge);
   float light = clamp((band * streak + glow * uGlow) * uIntensity, 0.0, 1.0);
   vec4 base = vec4(uBaseColor, 1.0) * hair * 0.6;
   outColor = vec4(uLineColor, 1.0) * light + base * (1.0 - light);
