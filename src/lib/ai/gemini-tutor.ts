@@ -48,6 +48,7 @@ export async function* streamTutorAnswer({
   history,
   sources,
   studyGuide,
+  images = [],
   signal,
 }: Parameters<typeof buildTutorPrompt>[0] & {
   signal: AbortSignal;
@@ -65,7 +66,12 @@ export async function* streamTutorAnswer({
       contents: [
         {
           role: "user",
-          parts: [{ text: buildTutorPrompt({ question, history, sources, studyGuide }) }],
+          parts: [
+            { text: buildTutorPrompt({ question, history, sources, studyGuide, images }) },
+            ...images.map((image) => ({
+              inlineData: { data: image.data, mimeType: image.mimeType },
+            })),
+          ],
         },
       ],
       config: {

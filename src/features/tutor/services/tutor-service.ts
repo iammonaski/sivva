@@ -5,15 +5,19 @@ import { conversations, materials } from "@/lib/db/schema";
 import type { ConversationMessage } from "@/lib/db/schema/conversations";
 import { streamTutorAnswer } from "@/lib/ai/gemini-tutor";
 import { getStudyGuide } from "@/features/analysis/services/analysis-service";
+import { MaterialError } from "@/features/materials/material-error";
+import { readChatImage } from "@/lib/storage/cloudinary";
 import { TutorError } from "../tutor-error";
 import {
   citationSchema,
   messagesSchema,
   tutorAnswerSchema,
   tutorRequestSchema,
+  type AttachmentMetadata,
   type RetrievedSource,
   type TutorAnswer,
   type TutorEvent,
+  type TutorImage,
 } from "../schemas/tutor";
 import {
   retrieveDocumentSources,
@@ -21,24 +25,41 @@ import {
   retrieveSources,
 } from "./retrieval-service";
 import { isDocumentWideStarter } from "../schemas/tutor-starters";
+import {
+  findOwnedChatAttachments,
+  getOwnedChatAttachments,
+  imageFormat,
+} from "./attachment-service";
 
 type CompletedTurn = Extract<TutorEvent, { type: "done" }>;
+
+function sameAttachments(message: ConversationMessage, attachmentIds: string[] | undefined) {
+  const saved = (message.attachments ?? []).map(({ id }) => id);
+  const expected = attachmentIds ?? [];
+  return saved.length === expected.length && saved.every((id, index) => id === expected[index]);
+}
 
 function findCompletedTurn({
   messages,
   id,
   turnId,
   question,
+  attachmentIds,
 }: {
   messages: ReturnType<typeof messagesSchema.parse>;
   id: string;
   turnId: string;
   question: string;
+  attachmentIds?: string[];
 }): CompletedTurn | undefined {
   const index = messages.findIndex((message) => message.role === "user" && message.id === turnId);
   if (index === -1) return;
   const answer = messages[index + 1];
-  if (messages[index].content !== question || answer?.role !== "assistant") {
+  if (
+    messages[index].content !== question ||
+    !sameAttachments(messages[index], attachmentIds) ||
+    answer?.role !== "assistant"
+  ) {
     throw new TutorError("INVALID_INPUT", "This turn ID was already used for another question.");
   }
   return { type: "done", conversationId: id, message: answer };
@@ -51,9 +72,11 @@ async function* replayTurn(turn: CompletedTurn): AsyncGenerator<TutorEvent> {
 export function validateTutorAnswer({
   answer,
   sources,
+  hasImages = false,
 }: {
   answer: TutorAnswer;
   sources: RetrievedSource[];
+  hasImages?: boolean;
 }) {
   const parsed = tutorAnswerSchema.safeParse(answer);
   if (!parsed.success)
@@ -65,12 +88,14 @@ export function validateTutorAnswer({
   const markers = [
     ...new Set([...parsed.data.answer.matchAll(/\[(S\d+)\]/g)].map((match) => match[1])),
   ];
+  const mustCite = parsed.data.grounding === "source-grounded";
   if (
     new Set(ids).size !== ids.length ||
     ids.some((id) => !sources[Number(id.slice(1)) - 1]) ||
     markers.length !== ids.length ||
     markers.some((id) => !ids.includes(id)) ||
-    (parsed.data.grounding === "source-grounded" ? ids.length === 0 : ids.length !== 0)
+    (mustCite ? ids.length === 0 : ids.length !== 0) ||
+    (!hasImages && parsed.data.grounding === "image-grounded")
   ) {
     throw new TutorError(
       "INVALID_OUTPUT",
@@ -171,12 +196,66 @@ function promptHistory(messages: ConversationMessage[]) {
   return history;
 }
 
+async function loadTurnImages({
+  materialId,
+  userId,
+  current,
+  historyAttachmentIds,
+  signal,
+}: {
+  materialId: string;
+  userId: string;
+  current: { id: string; metadata: AttachmentMetadata }[];
+  historyAttachmentIds: string[];
+  signal: AbortSignal;
+}): Promise<TutorImage[]> {
+  const seen = new Set(current.map(({ id }) => id));
+  const extras = historyAttachmentIds.filter((id) => !seen.has(id)).slice(-2);
+  const entries = [
+    ...current.map(({ id }) => ({ id, scope: "current" as const })),
+    ...extras.map((id) => ({ id, scope: "history" as const })),
+  ];
+  try {
+    const stored = await findOwnedChatAttachments({
+      materialId,
+      userId,
+      ids: entries.map(({ id }) => id),
+    });
+    const byId = new Map(stored.map((row) => [row.id, row]));
+    const images: TutorImage[] = [];
+    for (const entry of entries) {
+      const row = byId.get(entry.id);
+      if (!row) continue;
+      const buffer = await readChatImage(row.storageId, signal, imageFormat(row.mimeType));
+      images.push({
+        attachmentId: row.id,
+        mimeType: row.mimeType,
+        fileName: row.fileName,
+        scope: entry.scope,
+        data: buffer.toString("base64"),
+      });
+    }
+    return images;
+  } catch (error) {
+    if (signal.aborted) {
+      throw new TutorError("CANCELLED", "The tutor request was cancelled.", { cause: error });
+    }
+    if (error instanceof MaterialError) {
+      throw new TutorError("PROVIDER_ERROR", "The attached image could not be loaded.", {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
 export async function prepareTutorTurn({
   materialId,
   userId,
   question,
   conversationId,
   turnId,
+  attachmentIds,
   signal,
 }: {
   materialId: string;
@@ -184,9 +263,10 @@ export async function prepareTutorTurn({
   question: string;
   conversationId?: string;
   turnId?: string;
+  attachmentIds?: string[];
   signal: AbortSignal;
 }): Promise<AsyncGenerator<TutorEvent>> {
-  const parsed = tutorRequestSchema.safeParse({ question, conversationId, turnId });
+  const parsed = tutorRequestSchema.safeParse({ question, conversationId, turnId, attachmentIds });
   if (!parsed.success)
     throw new TutorError("INVALID_INPUT", "Enter a question of 1–2,000 characters and valid IDs.");
   question = parsed.data.question;
@@ -199,12 +279,45 @@ export async function prepareTutorTurn({
   if (parsed.data.conversationId && !existing)
     throw new TutorError("NOT_FOUND", "Conversation not found or access denied.");
   const messages = existing?.messages ?? [];
-  const completed = findCompletedTurn({ messages, id, turnId: requestId, question });
+  const requestedAttachments = parsed.data.attachmentIds ?? [];
+  const completed = findCompletedTurn({
+    messages,
+    id,
+    turnId: requestId,
+    question,
+    attachmentIds: requestedAttachments,
+  });
   if (completed) return replayTurn(completed);
   if (existing && !parsed.data.conversationId)
     throw new TutorError("INVALID_INPUT", "This turn ID was already used.");
   if (messages.length >= 100)
     throw new TutorError("CONFLICT", "This conversation is full. Start a new conversation.");
+  let attachmentMetadata: AttachmentMetadata[] = [];
+  if (requestedAttachments.length) {
+    try {
+      const owned = await getOwnedChatAttachments({
+        materialId,
+        userId,
+        ids: requestedAttachments,
+      });
+      attachmentMetadata = owned.map(({ id, mimeType, fileName, fileSize }) => ({
+        id,
+        mimeType,
+        fileName,
+        fileSize,
+      }));
+    } catch (error) {
+      if (error instanceof MaterialError) {
+        throw new TutorError(
+          error.code === "NOT_FOUND" ? "NOT_FOUND" : "INVALID_INPUT",
+          error.message,
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  }
+
   const lastQuestion = messages.findLast((message) => message.role === "user")?.content;
   const documentWide = isDocumentWideStarter(question);
   const [sources, guide] = documentWide
@@ -237,13 +350,31 @@ export async function prepareTutorTurn({
       sourceIds: [],
       grounding: "unsupported",
     };
-    if (sources.length) {
+    const history = promptHistory(messages);
+    const historyAttachmentIds = history.flatMap((message) =>
+      (message.attachments ?? []).map(({ id }) => id),
+    );
+    const images =
+      attachmentMetadata.length || historyAttachmentIds.length
+        ? await loadTurnImages({
+            materialId,
+            userId,
+            current: attachmentMetadata.map((metadata) => ({
+              id: metadata.id,
+              metadata,
+            })),
+            historyAttachmentIds,
+            signal,
+          })
+        : [];
+    if (sources.length || images.length) {
       let completed = false;
       for await (const event of streamTutorAnswer({
         question,
-        history: promptHistory(messages),
+        history,
         sources,
         studyGuide,
+        images,
         signal,
       })) {
         if (signal.aborted) throw new TutorError("CANCELLED", "The tutor request was cancelled.");
@@ -261,7 +392,7 @@ export async function prepareTutorTurn({
     } else {
       yield { type: "delta", text: answer.answer };
     }
-    const citations = validateTutorAnswer({ answer, sources });
+    const citations = validateTutorAnswer({ answer, sources, hasImages: images.length > 0 });
     const createdAt = new Date().toISOString();
     const assistant = {
       id: crypto.randomUUID(),
@@ -272,7 +403,13 @@ export async function prepareTutorTurn({
       createdAt,
     };
     const exchange = [
-      { id: requestId, role: "user" as const, content: question, createdAt },
+      {
+        id: requestId,
+        role: "user" as const,
+        content: question,
+        ...(attachmentMetadata.length ? { attachments: attachmentMetadata } : {}),
+        createdAt,
+      },
       assistant,
     ];
     const nextMessages = messagesSchema.parse([...messages, ...exchange]);
@@ -312,6 +449,7 @@ export async function prepareTutorTurn({
             id,
             turnId: requestId,
             question,
+            attachmentIds: requestedAttachments,
           });
           if (completed) return completed;
           if (!existing || JSON.stringify(canonical) !== JSON.stringify(messages))

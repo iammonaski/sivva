@@ -11,12 +11,20 @@ export interface Citation {
   text?: string;
 }
 
+export interface ChatAttachmentMetadata {
+  id: string;
+  mimeType: "image/png" | "image/jpeg" | "image/webp";
+  fileName: string;
+  fileSize: number;
+}
+
 export interface ConversationMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   citations?: Citation[];
-  grounding?: "source-grounded" | "unsupported";
+  grounding?: "source-grounded" | "image-grounded" | "unsupported";
+  attachments?: ChatAttachmentMetadata[];
   createdAt: string;
 }
 

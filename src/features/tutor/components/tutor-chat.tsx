@@ -26,17 +26,29 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StudyText } from "@/components/shared/study-text";
 import type { SourceReference } from "@/features/materials/client/study-location";
-import { tutorRequestSchema, type TutorRequest } from "../schemas/tutor";
+import {
+  DEFAULT_IMAGE_QUESTION,
+  tutorRequestSchema,
+  type AttachmentMetadata,
+  type TutorRequest,
+} from "../schemas/tutor";
 import { readTutorStream, TutorStreamError } from "../client/read-tutor-stream";
-import { TutorComposer } from "./tutor-composer";
+import { TutorComposer, type SentAttachment } from "./tutor-composer";
 import { tutorStarterPrompts } from "../schemas/tutor-starters";
 import { TutorHistory } from "./tutor-history";
 
 type Conversation = inferRouterOutputs<AppRouter>["tutor"]["getConversation"];
 type Citation = NonNullable<Conversation["messages"][number]["citations"]>[number];
 type TurnRequest = TutorRequest & { turnId: string };
+type PendingAttachment = { meta: AttachmentMetadata; previewUrl: string };
 
-type FailedTurn = { input: TurnRequest; message: string; uncertain: boolean };
+type FailedTurn = {
+  input: TurnRequest;
+  question: string;
+  attachments: PendingAttachment[];
+  message: string;
+  uncertain: boolean;
+};
 
 function describeFailure(cause: unknown, stopped: boolean) {
   if (stopped) return { message: "Answer stopped.", uncertain: true };
@@ -101,9 +113,37 @@ function CopyMessage({ text, label }: { text: string; label: string }) {
   );
 }
 
-function QuestionBubble({ text, createdAt }: { text: string; createdAt?: string }) {
+function QuestionBubble({
+  materialId,
+  text,
+  createdAt,
+  attachments = [],
+}: {
+  materialId: string;
+  text: string;
+  createdAt?: string;
+  attachments?: { meta: AttachmentMetadata; previewUrl?: string }[];
+}) {
   return (
     <article aria-label="Your question" className="flex flex-col items-end">
+      {attachments.length > 0 && (
+        <div className="mb-1.5 flex max-w-[84%] flex-wrap justify-end gap-1.5">
+          {attachments.map(({ meta, previewUrl }) => (
+            /* eslint-disable-next-line @next/next/no-img-element -- private authenticated image route */
+            <img
+              key={meta.id}
+              src={
+                previewUrl ??
+                `/api/materials/${encodeURIComponent(materialId)}/tutor/attachments/${encodeURIComponent(meta.id)}`
+              }
+              alt={meta.fileName}
+              width={96}
+              height={96}
+              className="size-20 rounded-lg border border-border object-cover"
+            />
+          ))}
+        </div>
+      )}
       <p className="max-w-[84%] rounded-xl bg-muted px-3.5 py-2.5 text-sm leading-6 wrap-anywhere whitespace-pre-wrap sm:px-4 sm:py-3 sm:text-[0.9375rem]">
         {text}
       </p>
@@ -146,7 +186,12 @@ export function TutorChat({
   onClose: () => void;
 }) {
   const utils = trpc.useUtils();
-  const [pendingTurn, setPending] = useState<{ input: TurnRequest; text: string } | null>(null);
+  const [pendingTurn, setPending] = useState<{
+    input: TurnRequest;
+    question: string;
+    attachments: PendingAttachment[];
+    text: string;
+  } | null>(null);
   const pending =
     pendingTurn?.input.conversationId === (conversationId ?? undefined) ? pendingTurn : null;
   const [failedTurn, setFailed] = useState<FailedTurn | null>(null);
@@ -227,21 +272,30 @@ export function TutorChat({
     }
   }
 
-  function submitQuestion(rawQuestion: string) {
+  function submitQuestion(rawQuestion: string, sent: SentAttachment[] = []) {
     if (controller.current || sendDisabled) return false;
+    const attachments: PendingAttachment[] = sent.map(({ meta, previewUrl }) => ({
+      meta,
+      previewUrl,
+    }));
+    const question = rawQuestion.trim() || (attachments.length ? DEFAULT_IMAGE_QUESTION : "");
     const input = tutorRequestSchema.safeParse({
-      question: rawQuestion,
+      question,
       ...(conversationId ? { conversationId } : {}),
+      ...(attachments.length ? { attachmentIds: attachments.map(({ meta }) => meta.id) } : {}),
     });
     if (!input.success) {
       setError("Enter a question of 1–2,000 characters.");
       return false;
     }
-    void streamQuestion({ ...input.data, turnId: crypto.randomUUID() });
+    void streamQuestion({ ...input.data, turnId: crypto.randomUUID() }, { question, attachments });
     return true;
   }
 
-  async function streamQuestion(input: TurnRequest) {
+  async function streamQuestion(
+    input: TurnRequest,
+    display: { question: string; attachments: PendingAttachment[] },
+  ) {
     if (controller.current) return;
     const requestController = new AbortController();
     controller.current = requestController;
@@ -249,7 +303,7 @@ export function TutorChat({
     setError(null);
     setFailed(null);
     setActiveCitation(null);
-    setPending({ input, text: "" });
+    setPending({ input, question: display.question, attachments: display.attachments, text: "" });
     try {
       const response = await fetch(
         `/api/materials/${encodeURIComponent(materialId)}/tutor/stream`,
@@ -278,6 +332,9 @@ export function TutorChat({
               id: input.turnId,
               role: "user" as const,
               content: input.question,
+              ...(display.attachments.length
+                ? { attachments: display.attachments.map(({ meta }) => meta) }
+                : {}),
               createdAt: result.message.createdAt,
             },
             result.message,
@@ -285,10 +342,13 @@ export function TutorChat({
       // Hold the acknowledged exchange even if the history refresh fails.
       setSnapshot({
         id: result.conversationId,
-        title: current?.title ?? input.question.slice(0, 80),
+        title: current?.title ?? display.question.slice(0, 80),
         updatedAt: new Date(result.message.createdAt),
         messages: updated,
       });
+      for (const attachment of display.attachments) {
+        URL.revokeObjectURL(attachment.previewUrl);
+      }
       if (!input.conversationId && !new URL(window.location.href).searchParams.has("chat")) {
         keepDraftFor.current = result.conversationId;
         onChatChange(result.conversationId, true);
@@ -296,7 +356,12 @@ export function TutorChat({
       void utils.tutor.listConversations.invalidate({ materialId });
       void utils.tutor.getConversation.invalidate(query);
     } catch (cause) {
-      setFailed({ input, ...describeFailure(cause, requestController.signal.aborted) });
+      setFailed({
+        input,
+        question: display.question,
+        attachments: display.attachments,
+        ...describeFailure(cause, requestController.signal.aborted),
+      });
     } finally {
       setPending(null);
       controller.current = null;
@@ -424,8 +489,10 @@ export function TutorChat({
                 return (
                   <QuestionBubble
                     key={message.id}
+                    materialId={materialId}
                     text={message.content}
                     createdAt={message.createdAt}
+                    attachments={message.attachments?.map((meta) => ({ meta }))}
                   />
                 );
               const citationsById = new Map(message.citations?.map((c) => [c.sourceId, c]));
@@ -479,6 +546,11 @@ export function TutorChat({
                       Not supported by this document
                     </p>
                   )}
+                  {message.grounding === "image-grounded" && (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Answered from your image
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <CopyMessage text={message.content} label="Copy answer" />
                     {!!message.citations?.length && (
@@ -518,7 +590,14 @@ export function TutorChat({
           )}
           {failed && (
             <>
-              <QuestionBubble text={failed.input.question} />
+              <QuestionBubble
+                materialId={materialId}
+                text={failed.question}
+                attachments={failed.attachments.map(({ meta, previewUrl }) => ({
+                  meta,
+                  previewUrl,
+                }))}
+              />
               <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
                 <p role="status">{failed.message}</p>
                 {failed.uncertain && (
@@ -531,7 +610,12 @@ export function TutorChat({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => void streamQuestion(failed.input)}
+                    onClick={() =>
+                      void streamQuestion(failed.input, {
+                        question: failed.question,
+                        attachments: failed.attachments,
+                      })
+                    }
                   >
                     Retry answer
                   </Button>
@@ -544,7 +628,14 @@ export function TutorChat({
           )}
           {pending && (
             <>
-              <QuestionBubble text={pending.input.question} />
+              <QuestionBubble
+                materialId={materialId}
+                text={pending.question}
+                attachments={pending.attachments.map(({ meta, previewUrl }) => ({
+                  meta,
+                  previewUrl,
+                }))}
+              />
               <article aria-label="Draft answer" className="space-y-3">
                 <LatticeLoader
                   status="working"
@@ -656,12 +747,13 @@ export function TutorChat({
           </p>
         )}
         <TutorComposer
+          materialId={materialId}
           busy={!!pending}
           sendDisabled={sendDisabled}
           suggestion={suggestion}
           focusKey={focusKey}
           resetKey={resetKey}
-          onSend={submitQuestion}
+          onSend={(question, attachments) => submitQuestion(question, attachments)}
           onStop={() => controller.current?.abort()}
           grounding={
             <Popover.Root>

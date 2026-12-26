@@ -5,4 +5,5 @@ export * from "./chunks";
 export * from "./topics";
 export * from "./study-guides";
 export * from "./conversations";
+export * from "./chat-attachments";
 export * from "./practice";

@@ -48,6 +48,30 @@ describe("tutor citation validation", () => {
       }),
     ).toEqual([]);
   });
+  it("permits an image-grounded answer without document citations", () => {
+    expect(
+      validateTutorAnswer({
+        sources: [],
+        hasImages: true,
+        answer: createTutorAnswer({
+          answer: "The diagram labels photosynthesis.",
+          sourceIds: [],
+          grounding: "image-grounded",
+        }),
+      }),
+    ).toEqual([]);
+  });
+  it.each([
+    { sourceIds: ["S1"], grounding: "image-grounded" as const },
+    { sourceIds: ["S1"], grounding: "source-grounded" as const },
+  ])("rejects image-grounded answers that cite document sources: %#", (overrides) => {
+    expect(() =>
+      validateTutorAnswer({
+        sources: [],
+        answer: createTutorAnswer(overrides),
+      }),
+    ).toThrow();
+  });
 });
 describe("tutor JSON request", () => {
   const request = (body: string, type = "application/json") =>
@@ -78,5 +102,20 @@ describe("tutor JSON request", () => {
     expect(tutorRequestSchema.safeParse({ question: "Q", conversationId: "foreign" }).success).toBe(
       false,
     );
+  });
+  it("accepts up to three unique attachment IDs", async () => {
+    const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    expect(
+      await readTutorRequest(request(JSON.stringify({ question: "Q", attachmentIds: ids }))),
+    ).toEqual({ question: "Q", attachmentIds: ids });
+    expect(
+      tutorRequestSchema.safeParse({
+        question: "Q",
+        attachmentIds: [...ids, crypto.randomUUID()],
+      }).success,
+    ).toBe(false);
+    expect(
+      tutorRequestSchema.safeParse({ question: "Q", attachmentIds: [ids[0], ids[0]] }).success,
+    ).toBe(false);
   });
 });

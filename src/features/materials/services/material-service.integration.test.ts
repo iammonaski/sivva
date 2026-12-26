@@ -14,6 +14,9 @@ import {
   prepareTutorTurn,
 } from "@/features/tutor/services/tutor-service";
 import { TutorError } from "@/features/tutor/tutor-error";
+import { POST as attachmentPOST } from "@/app/api/materials/[materialId]/tutor/attachments/route";
+import { GET as attachmentGET } from "@/app/api/materials/[materialId]/tutor/attachments/[attachmentId]/route";
+import { createChatAttachment } from "@/features/tutor/services/attachment-service";
 import { tutorRouter } from "@/server/trpc/routers/tutor-router";
 import { tutorEventSchema } from "@/features/tutor/schemas/tutor";
 import { tutorStarterPrompts } from "@/features/tutor/schemas/tutor-starters";
@@ -1210,6 +1213,7 @@ async function tutorTurn(input: {
   conversationId?: string;
   turnId?: string;
   question?: string;
+  attachmentIds?: string[];
 }) {
   return Array.fromAsync(
     await prepareTutorTurn({
@@ -1344,6 +1348,105 @@ describe("grounded tutor retrieval and persistence", () => {
     });
   });
 
+  it("answers an image-only turn and persists attachment metadata without bytes", async () => {
+    const input = await readyTutorMaterial();
+    const attachment = await createChatAttachment({
+      materialId: input.materialId,
+      userId: owner,
+      file: createUploadFile({
+        buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]),
+        name: "diagram.png",
+        type: "image/png",
+      }),
+    });
+    const events = await tutorTurn({
+      ...input,
+      question: "unrelatedquasar",
+      attachmentIds: [attachment.id],
+    });
+    const done = events.at(-1)!;
+    expect(done).toMatchObject({
+      type: "done",
+      message: { grounding: "image-grounded", citations: [] },
+    });
+    if (done.type !== "done") throw new Error("No completion");
+    const prompt = tutorProvider.streamTutorAnswer.mock.calls[0][0];
+    expect(prompt.images).toHaveLength(1);
+    expect(prompt.images?.[0]).toMatchObject({
+      attachmentId: attachment.id,
+      mimeType: "image/png",
+      scope: "current",
+      data: Buffer.from("image-bytes").toString("base64"),
+    });
+    const history = await getConversation({
+      ...input,
+      conversationId: done.conversationId,
+    });
+    expect(history.messages[0]).toMatchObject({ attachments: [attachment] });
+    expect(JSON.stringify(history.messages)).not.toContain("image-bytes");
+  });
+  it("rejects another user's or another material's attachment before inference", async () => {
+    const input = await readyTutorMaterial();
+    const attachment = await createChatAttachment({
+      materialId: input.materialId,
+      userId: owner,
+      file: createUploadFile({
+        buffer: Buffer.from([0xff, 0xd8, 0xff, 0x00]),
+        name: "photo.jpg",
+        type: "image/jpeg",
+      }),
+    });
+    for (const forbidden of [
+      { ...input, userId: other },
+      { ...input, materialId: (await readyTutorMaterial()).materialId },
+    ]) {
+      await expect(
+        tutorTurn({ ...forbidden, question: "What is this?", attachmentIds: [attachment.id] }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }
+    expect(tutorProvider.streamTutorAnswer).not.toHaveBeenCalled();
+  });
+  it("rejects a replayed turn ID when the attachment set differs", async () => {
+    const input = await readyTutorMaterial();
+    const first = await createChatAttachment({
+      materialId: input.materialId,
+      userId: owner,
+      file: createUploadFile({
+        buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]),
+        name: "one.png",
+        type: "image/png",
+      }),
+    });
+    const second = await createChatAttachment({
+      materialId: input.materialId,
+      userId: owner,
+      file: createUploadFile({
+        buffer: Buffer.from([0xff, 0xd8, 0xff, 0x00]),
+        name: "two.jpg",
+        type: "image/jpeg",
+      }),
+    });
+    const turnId = crypto.randomUUID();
+    const done = (
+      await tutorTurn({
+        ...input,
+        question: "What does this show?",
+        turnId,
+        attachmentIds: [first.id],
+      })
+    ).at(-1)!;
+    if (done.type !== "done") throw new Error("No completion");
+    await expect(
+      tutorTurn({
+        ...input,
+        conversationId: done.conversationId,
+        question: "What does this show?",
+        turnId,
+        attachmentIds: [second.id],
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(tutorProvider.streamTutorAnswer).toHaveBeenCalledTimes(1);
+  });
   it("does not duplicate a first turn when two attempts overlap", async () => {
     const input = await readyTutorMaterial();
     const turnId = crypto.randomUUID();
@@ -1495,6 +1598,63 @@ describe("grounded tutor retrieval and persistence", () => {
 });
 
 describe("tutor HTTP streaming and tRPC history", () => {
+  it("uploads, serves and validates chat image attachments while enforcing ownership", async () => {
+    const input = await readyTutorMaterial();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+    const form = new FormData();
+    form.append("file", createUploadFile({ buffer: png, name: "diagram.png", type: "image/png" }));
+    const request = new Request(
+      `http://localhost:3000/api/materials/${input.materialId}/tutor/attachments`,
+      { method: "POST", body: form, headers: { origin: "http://localhost:3000" } },
+    );
+    const response = await attachmentPOST(request, {
+      params: Promise.resolve({ materialId: input.materialId }),
+    });
+    expect(response.status).toBe(201);
+    const metadata = await response.json();
+    expect(metadata).toMatchObject({ mimeType: "image/png", fileName: "diagram.png" });
+    expect(metadata).not.toHaveProperty("storageId");
+
+    const image = await attachmentGET(new Request("http://localhost:3000/image"), {
+      params: Promise.resolve({ materialId: input.materialId, attachmentId: metadata.id }),
+    });
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("cache-control")).toBe("private, no-store");
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(
+      new Uint8Array(Buffer.from("image-bytes")),
+    );
+
+    transport.createTRPCContext.mockResolvedValueOnce({ session: { user: { id: other } } });
+    expect(
+      (
+        await attachmentGET(new Request("http://localhost:3000/image"), {
+          params: Promise.resolve({ materialId: input.materialId, attachmentId: metadata.id }),
+        })
+      ).status,
+    ).toBe(404);
+
+    const spoofed = new FormData();
+    spoofed.append(
+      "file",
+      createUploadFile({ buffer: png, name: "diagram.jpg", type: "image/jpeg" }),
+    );
+    expect(
+      (
+        await attachmentPOST(
+          new Request("http://localhost:3000/upload", {
+            method: "POST",
+            body: spoofed,
+            headers: { origin: "http://localhost:3000" },
+          }),
+          { params: Promise.resolve({ materialId: input.materialId }) },
+        )
+      ).status,
+    ).toBe(400);
+
+    await deleteMaterial({ id: input.materialId, userId: owner });
+    expect(storage.deleteChatImage).toHaveBeenCalled();
+  });
   it("sends SSE deltas then persisted completion with no-store headers", async () => {
     const input = await readyTutorMaterial();
     const response = await tutorPOST(tutorRequest(input.materialId), tutorParams(input.materialId));

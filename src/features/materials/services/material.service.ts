@@ -1,7 +1,12 @@
 import { db } from "@/lib/db";
-import { materials, topics } from "@/lib/db/schema";
+import { chatAttachments, materials, topics } from "@/lib/db/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
-import { deleteOriginal, getSignedOriginalUrl, uploadOriginal } from "@/lib/storage/cloudinary";
+import {
+  deleteChatImage,
+  deleteOriginal,
+  getSignedOriginalUrl,
+  uploadOriginal,
+} from "@/lib/storage/cloudinary";
 import { MaterialError } from "../material-error";
 import { validateUpload } from "./upload-validation";
 import { MAX_FILE_BYTES, type MaterialFileType } from "../schemas/material";
@@ -206,6 +211,11 @@ export async function deleteMaterial({ id, userId }: { id: string; userId: strin
     if (!material) return null;
     // Keep the record if cloud deletion fails so the user can retry.
     await deleteOriginal(material.storageId);
+    const attachments = await tx
+      .select({ storageId: chatAttachments.storageId })
+      .from(chatAttachments)
+      .where(and(eq(chatAttachments.materialId, id), eq(chatAttachments.userId, userId)));
+    for (const attachment of attachments) await deleteChatImage(attachment.storageId);
     await tx.delete(materials).where(owned);
     return { id: material.id };
   });

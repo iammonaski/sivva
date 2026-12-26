@@ -43,6 +43,13 @@
       "when": 1796727701418,
       "tag": "0005_practice_quiz_source_version",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0006_chat_attachments",
+      "breakpoints": true
     }
   ]
 }

@@ -26,7 +26,10 @@ export async function readTutorRequest(request: Request) {
     );
   } catch {
     await reader.cancel().catch(() => {});
-    throw new TutorError("INVALID_INPUT", "Send a valid JSON question of 1–2,000 characters.");
+    throw new TutorError(
+      "INVALID_INPUT",
+      "Send a valid JSON question of 1–2,000 characters and attachment IDs.",
+    );
   } finally {
     reader.releaseLock();
   }

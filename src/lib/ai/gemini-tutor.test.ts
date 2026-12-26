@@ -49,6 +49,33 @@ describe("Gemini tutor SDK streaming", () => {
     });
     expect(JSON.stringify(request.contents)).toContain("S1");
   });
+  it("sends attached images as inline data parts", async () => {
+    genai.models.generateContentStream.mockResolvedValue(createGenaiStream(createTutorChunks()));
+    await Array.fromAsync(
+      streamTutorAnswer({
+        ...input(),
+        images: [
+          {
+            attachmentId: "55555555-5555-4555-8555-555555555555",
+            mimeType: "image/png",
+            fileName: "diagram.png",
+            scope: "current",
+            data: "aW1hZ2U=",
+          },
+        ],
+      }),
+    );
+    const contents = genai.models.generateContentStream.mock.calls[0][0].contents;
+    const first = Array.isArray(contents) ? contents[0] : undefined;
+    const parts =
+      first && typeof first === "object" && "parts" in first && Array.isArray(first.parts)
+        ? first.parts
+        : [];
+    expect(parts).toHaveLength(2);
+    expect(parts[1]).toEqual({
+      inlineData: { data: "aW1hZ2U=", mimeType: "image/png" },
+    });
+  });
   it("emits before provider completion and aborts when the consumer returns early", async () => {
     const text = JSON.stringify(createTutorAnswer());
     const stream = createGenaiStream(
