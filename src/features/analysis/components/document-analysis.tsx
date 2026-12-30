@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowLeft, BookOpen, ChatCircleText, Compass } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  BookOpen,
+  ChatCircleText,
+  Compass,
+  FileText,
+  ListChecks,
+} from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { ButtonChevron } from "@/components/shared/button-chevron";
 import { ErrorState } from "@/components/shared/error-state";
@@ -26,6 +33,7 @@ export function DocumentAnalysis({
   topicsQuery,
   onTopic,
   onAsk,
+  onPractice,
   onResources,
   onSource,
   saveFailed,
@@ -44,6 +52,7 @@ export function DocumentAnalysis({
   };
   onTopic: (id: string) => void;
   onAsk: (prompt: string) => void;
+  onPractice: () => void;
   onResources: (topicId: string) => void;
   onSource: (reference: SourceReference) => void;
   saveFailed: boolean;
@@ -55,6 +64,10 @@ export function DocumentAnalysis({
   const topics = topicsQuery.data ?? [];
   const index = topics.findIndex(({ id }) => id === selectedTopicId);
   const topic = topics[index];
+  const topicSources = trpc.analysis.getTopicSources.useQuery(
+    { id: materialId, topicId: topic?.id ?? "" },
+    { enabled: section === "topics" && !!topic },
+  );
 
   if (section !== "practice" && query.isLoading)
     return (
@@ -132,9 +145,85 @@ export function DocumentAnalysis({
               <div className="[&>div]:text-base [&>div]:leading-8 [&>div]:wrap-anywhere">
                 <StudyText text={topic.summary} />
               </div>
+              <section aria-labelledby="topic-sources-heading" className="space-y-3">
+                <div>
+                  <h3 id="topic-sources-heading" className="text-sm font-medium">
+                    In your source
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Passages matched to this topic. Open one to check the original context.
+                  </p>
+                </div>
+                {topicSources.isPending ? (
+                  <div className="space-y-2" aria-label="Loading source passages" aria-busy="true">
+                    <Skeleton className="h-16 w-full" />
+                    <Skeleton className="h-16 w-full" />
+                  </div>
+                ) : topicSources.error ? (
+                  <QueryErrorState
+                    variant="inline"
+                    title="Source passages couldn’t load"
+                    error={topicSources.error}
+                    refetch={topicSources.refetch}
+                    fetchStatus={topicSources.fetchStatus}
+                  />
+                ) : topicSources.data?.length ? (
+                  <ul className="space-y-2">
+                    {topicSources.data.map((source, sourceIndex) => (
+                      <li
+                        key={`${source.pageNumber ?? source.sectionHeading ?? "source"}-${sourceIndex}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSource({
+                              page: source.pageNumber ?? undefined,
+                              heading: source.sectionHeading ?? undefined,
+                            })
+                          }
+                          className="w-full rounded-lg border border-border bg-background p-3 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span className="mb-1 block text-xs font-medium text-primary">
+                            {source.pageNumber
+                              ? `Page ${source.pageNumber}`
+                              : source.sectionHeading || "Document passage"}
+                          </span>
+                          <span className="line-clamp-3 text-muted-foreground">
+                            {source.excerpt}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-lg border border-border bg-background p-3 text-sm text-muted-foreground">
+                    No matching passages were found. Open the source to browse the document.
+                  </p>
+                )}
+              </section>
+              <section className="rounded-xl border border-border bg-background p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-medium">Check your understanding</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Try a few questions, then review the source passages behind your answers.
+                    </p>
+                  </div>
+                  <TopicPractice
+                    materialId={materialId}
+                    topicId={topic.id}
+                    topicTitle={topic.title}
+                    onSource={onSource}
+                  />
+                </div>
+              </section>
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <Button variant="outline" onClick={() => onSource({})}>
+                  <FileText aria-hidden="true" />
+                  Open original source
+                </Button>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   onClick={() => onAsk(`Help me understand ${topic.title} using my notes.`)}
                 >
                   <ChatCircleText aria-hidden="true" />
@@ -145,7 +234,6 @@ export function DocumentAnalysis({
                   Find related resources
                 </Button>
               </div>
-              <TopicPractice materialId={materialId} topicId={topic.id} onSource={onSource} />
               <nav
                 aria-label="Topic navigation"
                 className="flex flex-wrap justify-between gap-2 border-t border-border pt-4"
@@ -202,6 +290,23 @@ export function DocumentAnalysis({
                 </Button>
               </div>
             )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => onSource({})}>
+                <FileText aria-hidden="true" />
+                Read original source
+              </Button>
+              <Button variant="outline" onClick={onPractice}>
+                <ListChecks aria-hidden="true" />
+                Check understanding
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => onAsk("Help me understand the main ideas in this document.")}
+              >
+                <ChatCircleText aria-hidden="true" />
+                Ask about this document
+              </Button>
+            </div>
             <p className="mt-6 text-xs leading-5 text-muted-foreground">
               Generated from your notes. Check important details against the source.
             </p>

@@ -3,6 +3,7 @@ import { AnalysisError } from "@/features/analysis/analysis-error";
 import {
   getOverview,
   getStudyGuide,
+  getTopicSources,
   getTopics,
 } from "@/features/analysis/services/analysis-service";
 import { materialIdSchema } from "@/features/materials/schemas/material";
@@ -34,6 +35,15 @@ export const analysisRouter = createTRPCRouter({
       mapAnalysisError(error);
     }
   }),
+  getTopicSources: protectedProcedure
+    .input(materialIdSchema.extend({ topicId: materialIdSchema.shape.id }))
+    .query(async ({ ctx, input }) => {
+      try {
+        return await getTopicSources({ ...input, userId: ctx.user.id });
+      } catch (error) {
+        mapAnalysisError(error);
+      }
+    }),
   getStudyGuide: protectedProcedure.input(materialIdSchema).query(async ({ ctx, input }) => {
     try {
       return await getStudyGuide({ id: input.id, userId: ctx.user.id });

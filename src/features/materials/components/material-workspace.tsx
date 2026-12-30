@@ -569,6 +569,7 @@ export function MaterialWorkspace({ materialId }: { materialId: string }) {
                         retrySave={retrySave}
                         onTopic={(topic) => selectSection("topics", topic)}
                         onResources={(topic) => selectSection("resources", topic)}
+                        onPractice={() => selectSection("practice")}
                         onSource={viewSource}
                         onAsk={(text) => {
                           setSuggestion({ text });

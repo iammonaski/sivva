@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq, exists, sql } from "drizzle-orm";
+import { and, desc, eq, exists, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { documents, materials, studyGuides, topics } from "@/lib/db/schema";
+import { chunks, documents, materials, studyGuides, topics } from "@/lib/db/schema";
 import { generateDocumentAnalysis } from "@/lib/ai/gemini";
 import { analysisSchema, MAX_ANALYSIS_CHARACTERS } from "@/lib/ai/schemas/document-analysis";
 import { AnalysisError } from "../analysis-error";
@@ -146,4 +146,35 @@ export async function getTopics({ id, userId }: OwnedMaterialInput) {
     .innerJoin(materials, eq(topics.materialId, materials.id))
     .where(and(owned, eq(materials.status, "ready")))
     .orderBy(topics.order);
+}
+
+export async function getTopicSources({
+  id,
+  topicId,
+  userId,
+}: OwnedMaterialInput & { topicId: string }) {
+  const owned = and(eq(materials.id, id), eq(materials.userId, userId));
+  const [topic] = await db
+    .select({ title: topics.title, summary: topics.summary })
+    .from(topics)
+    .innerJoin(materials, eq(topics.materialId, materials.id))
+    .where(and(owned, eq(topics.id, topicId), eq(materials.status, "ready")))
+    .limit(1);
+  if (!topic) throw new AnalysisError("NOT_FOUND", "Topic not found or access denied.");
+
+  const searchText = `${topic.title} ${topic.summary}`.slice(0, 2_000);
+  const query = sql`replace(plainto_tsquery('english', ${searchText})::text, ' & ', ' | ')::tsquery`;
+  const vector = sql`to_tsvector('english', ${chunks.content})`;
+  const rank = sql<number>`ts_rank_cd(${vector}, ${query})`;
+  return db
+    .select({
+      pageNumber: chunks.pageNumber,
+      sectionHeading: chunks.sectionHeading,
+      excerpt: sql<string>`left(${chunks.content}, 520)`,
+    })
+    .from(chunks)
+    .innerJoin(materials, eq(chunks.materialId, materials.id))
+    .where(and(owned, eq(materials.status, "ready"), sql`${vector} @@ ${query}`))
+    .orderBy(desc(rank), chunks.chunkIndex)
+    .limit(3);
 }
